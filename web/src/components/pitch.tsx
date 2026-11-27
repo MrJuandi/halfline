@@ -123,8 +123,8 @@ export function ShotMap({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.12 }}
-            className="pointer-events-none absolute z-10 w-52 -translate-x-1/2 -translate-y-full rounded-ctl border border-line-strong bg-surface-2 px-3 py-2 float-shadow"
-            style={{ left: `${((tipPos.x + 2) / (L + 4)) * 100}%`, top: `calc(${((tipPos.y + 2) / (W + 4)) * 100}% - 12px)` }}
+            className="pointer-events-none absolute z-10 w-52 max-w-full -translate-x-1/2 -translate-y-full rounded-ctl border border-line-strong bg-surface-2 px-3 py-2 float-shadow"
+            style={{ left: `clamp(min(104px, 50%), ${((tipPos.x + 2) / (L + 4)) * 100}%, max(50%, calc(100% - 104px)))`, top: `calc(${((tipPos.y + 2) / (W + 4)) * 100}% - 12px)` }}
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate text-label font-medium">{tip.player}</span>

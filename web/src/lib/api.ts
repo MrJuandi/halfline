@@ -57,7 +57,6 @@ export type Shot = {
   x: number
   y: number
   xg: number
-  xg_own: number | null
   xgot: number | null
   outcome: 'goal' | 'saved' | 'miss' | 'post' | 'blocked' | 'other'
   situation: string
@@ -90,7 +89,6 @@ export type Scorelines = {
   btts: number
   top: { score: string; p: number }[]
 }
-export type LivePoint = { minute: number; home: number; draw: number; away: number }
 export type MatchDetail = {
   match: MatchSummary
   pre_match: {
@@ -113,7 +111,6 @@ export type MatchDetail = {
   } | null
   advanced: Record<Side, Record<string, number | null>> | null
   scorelines: Scorelines | null
-  live: LivePoint[] | null
 }
 
 export type TeamPage = {
@@ -177,34 +174,6 @@ export type ModelExplain = {
     model: Probs
     market: Probs | null
   } | null
-}
-
-export type XgModel = {
-  train_seasons: number[]
-  test_seasons: number[]
-  n_train: number
-  n_test: number
-  metrics: {
-    own: { logloss: number; brier: number; auc: number }
-    provider: { logloss: number; brier: number; auc: number }
-    goals: number
-    xg_own: number
-    xg_provider: number
-  }
-  calibration: {
-    own: { p: number; y: number; n: number }[]
-    provider: { p: number; y: number; n: number }[]
-  }
-  importance: { feature: string; value: number }[]
-  grid: { x: number[]; y: number[]; xg: number[][] }
-  by_situation: { situation: string; n: number; goals: number; xg_own: number; xg_provider: number }[]
-}
-
-export type LiveModel = {
-  n_matches: number
-  seasons: number[]
-  by_minute: { minute: number; logloss_live: number; logloss_pre: number; n: number }[]
-  coefficients: { feature: string; home: number; away: number }[]
 }
 
 /* ---------------------------------------------------------------- fetch con caché */
@@ -341,8 +310,6 @@ export const api = {
   markets: '/api/markets',
   model: '/api/model',
   modelExplain: '/api/model/explain',
-  modelXg: '/api/model/xg',
-  modelLive: '/api/model/live',
   upcoming: (days = 21) => `/api/upcoming?days=${days}`,
   styles: '/api/styles',
 }

@@ -1,4 +1,4 @@
-import type { LivePoint, MatchDetail, Probs, Scorelines, Shot, Upcoming } from '../api'
+import type { MatchDetail, Probs, Scorelines, Upcoming } from '../api'
 
 function poissonPmf(lam: number, maxK = 5): number[] {
   const out: number[] = []
@@ -59,63 +59,34 @@ export function getUpcomingFixture(): Upcoming[] {
   })
 }
 
-function buildExampleLive(d: MatchDetail): LivePoint[] {
-  const pre = d.pre_match.model?.probs ?? d.pre_match.market.pre ?? { home: 0.42, draw: 0.28, away: 0.3 }
-  const goals = d.shots.filter((s) => s.outcome === 'goal')
-  const pts: LivePoint[] = []
-  for (let m = 0; m <= 90; m += 2) {
-    const rem = Math.max(0.02, (90 - m) / 90)
-    const hg = goals.filter((g) => g.side === 'home' && g.minute <= m).length
-    const ag = goals.filter((g) => g.side === 'away' && g.minute <= m).length
-    const diff = hg - ag
-    const drift = diff * (1.2 + (1 - rem) * 1.9)
-    const expH = pre.home * Math.exp(drift) * (diff > 0 ? 1 + (1 - rem) * 0.6 : 1)
-    const expA = pre.away * Math.exp(-drift) * (diff < 0 ? 1 + (1 - rem) * 0.6 : 1)
-    const expD = pre.draw * Math.exp(-Math.abs(diff) * (0.9 + (1 - rem) * 1.4)) * (diff === 0 ? 1 + (1 - rem) * 0.9 : 1)
-    const s = expH + expD + expA
-    pts.push({ minute: m, home: expH / s, draw: expD / s, away: expA / s })
-  }
-  return pts
-}
-
-function deriveExampleShotXgOwn(shots: Shot[]): Shot[] {
-  return shots.map((s) => {
-    if (s.xg_own != null) return s
-    const dx = Math.max(1, 105 - s.x)
-    const dy = Math.abs(s.y - 34)
-    const factor = 0.88 + ((Math.round(dx + dy) % 7) - 3) * 0.04
-    return { ...s, xg_own: Math.round(Math.min(0.95, Math.max(0.01, s.xg * factor)) * 1000) / 1000 }
-  })
-}
-
 export function getMatchFixture(): MatchDetail {
   const detail: MatchDetail = {
     match: {"match_id": "SP1_20261123_Levante_Elche", "league": "SP1", "season": 2026, "kickoff": "2026-11-23T20:00:00+00:00", "home": "Levante", "away": "Elche", "home_goals": 1, "away_goals": 1, "home_xg": 0.81, "away_xg": 0.34, "market": {"home": 0.442, "draw": 0.26, "away": 0.298}, "has_heatmaps": false},
     pre_match: {"home": {"elo": 1494.825, "rest_days": 15.104, "form": {"xg_for": 1.014, "xg_against": 1.83, "goals_for": 1.0, "goals_against": 1.2, "points": 1.0}, "last5": ["D", "W", "L", "L", "D"]}, "away": {"elo": 1463.486, "rest_days": 15.292, "form": {"xg_for": 1.212, "xg_against": 1.46, "goals_for": 0.6, "goals_against": 0.6, "points": 1.0}, "last5": ["D", "D", "W", "L", "L"]}, "market": {"pre": {"home": 0.442, "draw": 0.26, "away": 0.298}, "close": {"home": 0.478, "draw": 0.257, "away": 0.264}, "overround": 0.069, "odds": {"home": 2.15, "draw": 3.54, "away": 3.11}}, "model": {"name": "Elo ajustado", "probs": {"home": 0.468, "draw": 0.273, "away": 0.258}}},
     stats: [],
     shots: [
-      {"side": "home", "player": "Roger Brugué", "minute": 3, "x": 92.2, "y": 33.47, "xg": 0.06, "xgot": 0, "outcome": "saved", "situation": "RegularPlay", "body": "left_foot", "xg_own": null},
-      {"side": "home", "player": "Thiago Fernández", "minute": 6, "x": 90.6, "y": 48.55, "xg": 0.03, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Dani Requena", "minute": 8, "x": 88.18, "y": 33.77, "xg": 0.07, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot", "xg_own": null},
-      {"side": "home", "player": "Oriol Rey", "minute": 14, "x": 87.53, "y": 32.63, "xg": 0.04, "xgot": 0, "outcome": "saved", "situation": "FromCorner", "body": "right_foot", "xg_own": null},
-      {"side": "away", "player": "Lucas Cepeda", "minute": 22, "x": 82.6, "y": 27.7, "xg": 0.03, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot", "xg_own": null},
-      {"side": "home", "player": "Adrián De La Fuente", "minute": 24, "x": 69.98, "y": 27.53, "xg": 0.01, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Adrián De La Fuente", "minute": 25, "x": 73.14, "y": 40.55, "xg": 0.01, "xgot": 0, "outcome": "saved", "situation": "IndividualPlay", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Thiago Fernández", "minute": 27, "x": 93.3, "y": 29.8, "xg": 0.03, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "head", "xg_own": null},
-      {"side": "home", "player": "Iván Romero", "minute": 38, "x": 90.3, "y": 29.63, "xg": 0.06, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Adrián De La Fuente", "minute": 42, "x": 72.91, "y": 51.71, "xg": 0.01, "xgot": 0, "outcome": "saved", "situation": "IndividualPlay", "body": "right_foot", "xg_own": null},
-      {"side": "away", "player": "Roy Revivo", "minute": 62, "x": 99.69, "y": 47.36, "xg": 0.05, "xgot": 0.39, "outcome": "goal", "situation": "RegularPlay", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Roger Brugué", "minute": 67, "x": 96.51, "y": 39.55, "xg": 0.08, "xgot": 0, "outcome": "saved", "situation": "ThrowInSetPiece", "body": "left_foot", "xg_own": null},
-      {"side": "home", "player": "Roger Brugué", "minute": 70, "x": 92.8, "y": 24.84, "xg": 0.14, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot", "xg_own": null},
-      {"side": "away", "player": "Roy Revivo", "minute": 76, "x": 88.7, "y": 42.18, "xg": 0.04, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot", "xg_own": null},
-      {"side": "home", "player": "Adrián De La Fuente", "minute": 78, "x": 79.78, "y": 22.39, "xg": 0.04, "xgot": 0, "outcome": "saved", "situation": "FreeKick", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Jon Olasagasti", "minute": 80, "x": 81.7, "y": 33.54, "xg": 0.04, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot", "xg_own": null},
-      {"side": "home", "player": "Adrián De La Fuente", "minute": 84, "x": 74.83, "y": 37.66, "xg": 0.03, "xgot": 0, "outcome": "saved", "situation": "FreeKick", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Dani Requena", "minute": 88, "x": 94.87, "y": 37.58, "xg": 0.11, "xgot": 0.93, "outcome": "goal", "situation": "RegularPlay", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Etta Eyong", "minute": 89, "x": 77.3, "y": 44.28, "xg": 0.02, "xgot": 0.04, "outcome": "saved", "situation": "RegularPlay", "body": "right_foot", "xg_own": null},
-      {"side": "home", "player": "Jon Olasagasti", "minute": 90, "x": 79.56, "y": 40.81, "xg": 0.02, "xgot": 0, "outcome": "saved", "situation": "RegularPlay", "body": "left_foot", "xg_own": null},
-      {"side": "home", "player": "Marc Santos", "minute": 90, "x": 78.88, "y": 37.74, "xg": 0.02, "xgot": 0, "outcome": "saved", "situation": "SetPiece", "body": "left_foot", "xg_own": null},
-      {"side": "away", "player": "Federico Redondo", "minute": 90, "x": 92.3, "y": 41.06, "xg": 0.22, "xgot": 0.37, "outcome": "saved", "situation": "FastBreak", "body": "left_foot", "xg_own": null}
+      {"side": "home", "player": "Roger Brugué", "minute": 3, "x": 92.2, "y": 33.47, "xg": 0.06, "xgot": 0, "outcome": "saved", "situation": "RegularPlay", "body": "left_foot"},
+      {"side": "home", "player": "Thiago Fernández", "minute": 6, "x": 90.6, "y": 48.55, "xg": 0.03, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "right_foot"},
+      {"side": "home", "player": "Dani Requena", "minute": 8, "x": 88.18, "y": 33.77, "xg": 0.07, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot"},
+      {"side": "home", "player": "Oriol Rey", "minute": 14, "x": 87.53, "y": 32.63, "xg": 0.04, "xgot": 0, "outcome": "saved", "situation": "FromCorner", "body": "right_foot"},
+      {"side": "away", "player": "Lucas Cepeda", "minute": 22, "x": 82.6, "y": 27.7, "xg": 0.03, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot"},
+      {"side": "home", "player": "Adrián De La Fuente", "minute": 24, "x": 69.98, "y": 27.53, "xg": 0.01, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "right_foot"},
+      {"side": "home", "player": "Adrián De La Fuente", "minute": 25, "x": 73.14, "y": 40.55, "xg": 0.01, "xgot": 0, "outcome": "saved", "situation": "IndividualPlay", "body": "right_foot"},
+      {"side": "home", "player": "Thiago Fernández", "minute": 27, "x": 93.3, "y": 29.8, "xg": 0.03, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "head"},
+      {"side": "home", "player": "Iván Romero", "minute": 38, "x": 90.3, "y": 29.63, "xg": 0.06, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "right_foot"},
+      {"side": "home", "player": "Adrián De La Fuente", "minute": 42, "x": 72.91, "y": 51.71, "xg": 0.01, "xgot": 0, "outcome": "saved", "situation": "IndividualPlay", "body": "right_foot"},
+      {"side": "away", "player": "Roy Revivo", "minute": 62, "x": 99.69, "y": 47.36, "xg": 0.05, "xgot": 0.39, "outcome": "goal", "situation": "RegularPlay", "body": "right_foot"},
+      {"side": "home", "player": "Roger Brugué", "minute": 67, "x": 96.51, "y": 39.55, "xg": 0.08, "xgot": 0, "outcome": "saved", "situation": "ThrowInSetPiece", "body": "left_foot"},
+      {"side": "home", "player": "Roger Brugué", "minute": 70, "x": 92.8, "y": 24.84, "xg": 0.14, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot"},
+      {"side": "away", "player": "Roy Revivo", "minute": 76, "x": 88.7, "y": 42.18, "xg": 0.04, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot"},
+      {"side": "home", "player": "Adrián De La Fuente", "minute": 78, "x": 79.78, "y": 22.39, "xg": 0.04, "xgot": 0, "outcome": "saved", "situation": "FreeKick", "body": "right_foot"},
+      {"side": "home", "player": "Jon Olasagasti", "minute": 80, "x": 81.7, "y": 33.54, "xg": 0.04, "xgot": 0, "outcome": "miss", "situation": "RegularPlay", "body": "left_foot"},
+      {"side": "home", "player": "Adrián De La Fuente", "minute": 84, "x": 74.83, "y": 37.66, "xg": 0.03, "xgot": 0, "outcome": "saved", "situation": "FreeKick", "body": "right_foot"},
+      {"side": "home", "player": "Dani Requena", "minute": 88, "x": 94.87, "y": 37.58, "xg": 0.11, "xgot": 0.93, "outcome": "goal", "situation": "RegularPlay", "body": "right_foot"},
+      {"side": "home", "player": "Etta Eyong", "minute": 89, "x": 77.3, "y": 44.28, "xg": 0.02, "xgot": 0.04, "outcome": "saved", "situation": "RegularPlay", "body": "right_foot"},
+      {"side": "home", "player": "Jon Olasagasti", "minute": 90, "x": 79.56, "y": 40.81, "xg": 0.02, "xgot": 0, "outcome": "saved", "situation": "RegularPlay", "body": "left_foot"},
+      {"side": "home", "player": "Marc Santos", "minute": 90, "x": 78.88, "y": 37.74, "xg": 0.02, "xgot": 0, "outcome": "saved", "situation": "SetPiece", "body": "left_foot"},
+      {"side": "away", "player": "Federico Redondo", "minute": 90, "x": 92.3, "y": 41.06, "xg": 0.22, "xgot": 0.37, "outcome": "saved", "situation": "FastBreak", "body": "left_foot"}
     ],
     momentum: [
       {"minute": 0, "value": 0},
@@ -235,13 +206,10 @@ export function getMatchFixture(): MatchDetail {
     lineups: null,
     heatmaps: null,
     advanced: null,
-    live: null,
     scorelines: null,
   }
   return {
     ...detail,
-    shots: deriveExampleShotXgOwn(detail.shots),
-    live: buildExampleLive(detail),
     scorelines: buildExampleScorelines(detail.pre_match.model?.probs ?? { home: 0.42, draw: 0.28, away: 0.3 }),
   }
 }

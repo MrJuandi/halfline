@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { MatchProbability } from "../components/match-probability"
 import { XgRace } from '../components/charts'
 import { Heatmap, Lineups, Momentum, OUTCOME_LABEL, ShotLegend, ShotMap } from '../components/pitch'
 import { PageHeader, useCrumbs } from '../components/shell'
@@ -18,11 +19,13 @@ import {
   TeamBadge,
   TeamLink,
 } from '../components/ui'
-import { api, useApi, type MatchDetail, type Probs, type Side, teamName as tn } from '../lib/api'
+import { api, useApiWithFixture, type MatchDetail, type Probs, type Side, teamName as tn } from '../lib/api'
 import { exampleModel } from '../lib/example'
 import { date, day, LEAGUES, num, pct, pp, seasonLabel, time } from '../lib/format'
 
-type Tab = 'resumen' | 'tiros' | 'momentum' | 'alineaciones' | 'calor'
+const loadMatchFixture = () => import("../lib/fixtures/match").then((m) => m.getMatchFixture())
+
+type Tab = "probabilidad" | 'resumen' | 'tiros' | 'momentum' | 'alineaciones' | 'calor'
 
 /* ---------------------------------------------------------------- cabecera */
 
@@ -467,15 +470,15 @@ function Heatmaps({ d }: { d: MatchDetail }) {
 
 /* ---------------------------------------------------------------- página */
 
-function MatchSkeleton() {
+function MatchSkeleton({ probability }: { probability: boolean }) {
   return (
     <div className="space-y-6">
       <Skeleton className="h-44 w-full" />
-      <Skeleton className="h-10 w-96" />
-      <div className="grid grid-cols-2 gap-6">
+      <Skeleton className="h-10 w-full max-w-96" />
+      {probability ? <Skeleton className="h-[380px]" /> : <div className="grid gap-6 sm:grid-cols-2">
         <Skeleton className="h-96" />
         <Skeleton className="h-96" />
-      </div>
+      </div>}
     </div>
   )
 }
@@ -483,8 +486,11 @@ function MatchSkeleton() {
 export default function Match() {
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const tab = (params.get('tab') as Tab) || 'resumen'
-  const { data: d, error } = useApi<MatchDetail>(api.match(id))
+  const requestedTab = params.get("tab")
+  const { data: d, error, loading, isFixture } = useApiWithFixture<MatchDetail>(
+    api.match(id),
+    id === "SP1_20261123_Levante_Elche" ? loadMatchFixture : undefined,
+  )
   useCrumbs(
     d
       ? [
@@ -494,27 +500,39 @@ export default function Match() {
         ]
       : [{ label: 'Partidos', to: '/partidos' }, { label: '…' }],
   )
-  if (error) return <ErrorState message={error === 'No encontrado' ? 'Este partido no existe.' : 'No se pudo cargar el partido.'} />
-  if (!d) return <MatchSkeleton />
-  const setTab = (t: Tab) => setParams(t === 'resumen' ? {} : { tab: t }, { replace: true })
+  if (error) return <ErrorState message="No se pudo cargar el partido." />
+  if (loading) return <MatchSkeleton probability={requestedTab === "probabilidad"} />
+  if (!d) return <ErrorState message="Partido no disponible." />
+  const hasProbability = !!d.scorelines
+  const tabs: { value: Tab; label: string; available: boolean }[] = [
+    { value: "resumen", label: "Resumen", available: true },
+    { value: "probabilidad", label: "Probabilidad", available: hasProbability },
+    { value: "tiros", label: "Tiros", available: !!d.shots.length },
+    { value: "momentum", label: "Momentum", available: !!d.momentum.length },
+    { value: "alineaciones", label: "Alineaciones", available: !!d.lineups },
+    { value: "calor", label: "Calor", available: !!d.heatmaps },
+  ]
+  const availableTabs = tabs.filter((t) => t.available)
+  const tab = availableTabs.find((t) => t.value === requestedTab)?.value ?? "resumen"
+  const missingProbability = requestedTab === "probabilidad" && !hasProbability
+  const setTab = (t: Tab) => setParams((prev) => {
+    const next = new URLSearchParams(prev)
+    next.set("tab", t)
+    return next
+  })
   return (
     <>
       <PageHeader title={<span className="sr-only">{tn(d.match.home)} – {tn(d.match.away)}</span>} />
       <div className="-mt-6">
         <Scoreboard d={d} />
       </div>
+      {isFixture && <div className="my-2"><Badge tone="warn">ejemplo</Badge></div>}
       <div className="mb-6">
         <Tabs
           id="match"
           value={tab}
           onChange={setTab}
-          tabs={[
-            { value: 'resumen', label: 'Resumen' },
-            { value: 'tiros', label: `Tiros · ${d.shots.length}`, disabled: !d.shots.length },
-            { value: 'momentum', label: 'Momentum', disabled: !d.momentum.length },
-            { value: 'alineaciones', label: 'Alineaciones', disabled: !d.lineups },
-            { value: 'calor', label: 'Mapas de calor', disabled: !d.heatmaps, hint: d.heatmaps ? undefined : 'No disponible para este partido' },
-          ]}
+          tabs={availableTabs}
         />
       </div>
       <AnimatePresence mode="wait">
@@ -525,7 +543,9 @@ export default function Match() {
           exit={{ opacity: 0, transition: { duration: 0.08 } }}
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         >
-          {tab === 'resumen' && <Summary d={d} />}
+          {missingProbability && <Panel className="p-6 text-label text-muted">Sin datos de probabilidad</Panel>}
+          {tab === "resumen" && !missingProbability && <Summary d={d} />}
+          {tab === "probabilidad" && <MatchProbability d={d} />}
           {tab === 'tiros' && <Shots d={d} />}
           {tab === 'momentum' && (
             <Panel>
