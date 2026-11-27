@@ -134,8 +134,8 @@ export function LeagueProjection({ league }: { league: LeagueCode }) {
     <div className="min-w-0 space-y-6">
       {isFixture && <Badge tone="warn">ejemplo</Badge>}
       <div className="grid grid-cols-3 gap-3">
-        <Stat label="Jornadas" value={int(data.played)} sub="Jugadas" />
-        <Stat label="Partidos" value={int(data.remaining)} sub="Restantes" />
+        <Stat label="Partidos jugados" value={int(data.played)} />
+        <Stat label="Partidos restantes" value={int(data.remaining)} />
         <Stat label="Simulaciones" value={int(10000)} />
       </div>
       <ProjectionTable data={ordered} league={league} />
