@@ -5,34 +5,33 @@ import { dayKey, LEAGUES, LEAGUE_ORDER, longDay, pct, time } from '../lib/format
 import { biggestEdge } from '../lib/example'
 import { isoDay, isDisagreement, jornadaRowId, OUTCOMES } from './jornada-data'
 import { JornadaDetail } from './jornada-market'
-import { cx, Panel, ProbBar, TeamBadge } from './ui'
+import { JornadaProbBar } from './model-vs-market'
+import { cx, Panel, TeamBadge } from './ui'
 
 const dateParts = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'short', month: 'short' })
+const marketIndicator = 'El modelo se separa del mercado'
 
 function UpcomingRow({ match, open, onToggle }: { match: Upcoming; open: boolean; onToggle: () => void }) {
   const detailId = useId()
   const { model, market } = match
-  const showChip = model && market && isDisagreement(biggestEdge(model, market).delta)
+  const showIndicator = model && market && isDisagreement(biggestEdge(model, market).delta)
   const largest = model ? Math.max(model.home, model.draw, model.away) : 0
   const modelLabel = model ? `Modelo: ${OUTCOMES.map(({ key, label }) => `${label} ${pct(model[key])}`).join(', ')}` : 'Sin pronóstico'
 
   return (
     <li className="min-w-0">
-      <div
+      <button
+        id={jornadaRowId(match.espn_id)}
+        type="button"
+        aria-label={`${tn(match.home)} – ${tn(match.away)}, ${time(match.kickoff)}, ${LEAGUES[match.league].name}. ${modelLabel}${showIndicator ? `. ${marketIndicator}` : ''}`}
+        aria-expanded={open}
+        aria-controls={open ? detailId : undefined}
+        onClick={onToggle}
         className={cx(
-          'relative grid w-full min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_16px] items-center gap-x-2 gap-y-2 px-3 py-3 hover:bg-surface-2 sm:px-4 @[530px]:grid-cols-[54px_minmax(0,1fr)_minmax(0,1fr)_100px_16px] @[530px]:gap-x-3',
+          'grid w-full min-w-0 scroll-mt-20 cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_16px] items-center gap-2 px-3 py-3 text-left hover:bg-surface-2 focus-visible:-outline-offset-2 sm:px-4 @[530px]:grid-cols-[54px_minmax(0,1fr)_minmax(0,1fr)_16px] @[530px]:gap-x-3',
           open && 'bg-surface-2',
         )}
       >
-        <button
-          id={jornadaRowId(match.espn_id)}
-          type="button"
-          aria-label={`${tn(match.home)} – ${tn(match.away)}, ${time(match.kickoff)}, ${LEAGUES[match.league].name}. ${modelLabel}${showChip ? '. Discrepa del mercado' : ''}`}
-          aria-expanded={open}
-          aria-controls={open ? detailId : undefined}
-          onClick={onToggle}
-          className="absolute inset-0 z-10 scroll-mt-20 cursor-pointer focus-visible:-outline-offset-2"
-        />
         <span aria-hidden="true" className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 @[530px]:flex-col @[530px]:items-start @[530px]:gap-0">
           <span className="num text-label font-semibold">{time(match.kickoff)}</span>
           <span className="font-mono text-[10px] text-muted">{LEAGUES[match.league].short}</span>
@@ -45,10 +44,10 @@ function UpcomingRow({ match, open, onToggle }: { match: Upcoming; open: boolean
             </span>
           ))}
         </span>
-        <div aria-hidden="true" className="col-span-2 col-start-2 row-start-2 min-w-0 @[530px]:col-span-1 @[530px]:col-start-3 @[530px]:row-start-1">
+        <span className="col-span-2 col-start-2 row-start-2 grid min-w-0 grid-cols-[minmax(0,1fr)_6px] items-center gap-x-2 @[530px]:col-span-1 @[530px]:col-start-3 @[530px]:row-start-1">
           {model ? (
             <>
-              <span className="mb-1.5 grid grid-cols-3 gap-1 text-center">
+              <span aria-hidden="true" className="col-start-1 row-start-1 mb-1.5 grid grid-cols-3 gap-1 text-center">
                 {OUTCOMES.map(({ key, sign }) => (
                   <span key={key} className="grid justify-items-center">
                     <span className="num text-[10px] text-muted">{sign}</span>
@@ -56,17 +55,13 @@ function UpcomingRow({ match, open, onToggle }: { match: Upcoming; open: boolean
                   </span>
                 ))}
               </span>
-              <ProbBar probs={model} />
+              {showIndicator && <span role="img" title={marketIndicator} aria-label={marketIndicator} className="col-start-2 row-start-1 size-[6px] bg-accent" style={{ borderRadius: '50%' }} />}
+              <JornadaProbBar probs={model} className="seg col-start-1 row-start-2 h-1.5 gap-[6px]" />
             </>
           ) : <span className="text-micro text-muted">Sin pronóstico</span>}
-        </div>
-        {showChip && (
-          <span aria-hidden="true" className="col-start-2 row-start-1 justify-self-end whitespace-nowrap bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] text-accent @[530px]:col-start-4">
-            ≠ mercado
-          </span>
-        )}
-        <ChevronDown size={15} aria-hidden="true" className={cx('col-start-3 row-start-1 text-muted motion-safe:transition-transform @[530px]:col-start-5', open && 'rotate-180')} />
-      </div>
+        </span>
+        <ChevronDown size={15} aria-hidden="true" className={cx('col-start-3 row-start-1 text-muted motion-safe:transition-transform @[530px]:col-start-4', open && 'rotate-180')} />
+      </button>
       {open && <div id={detailId} className="bg-surface-2"><JornadaDetail match={match} /></div>}
     </li>
   )
