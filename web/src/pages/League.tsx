@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Scatter } from '../components/charts'
+import { LeagueProjection } from "../components/league-projection"
+import { Scatter, Legend } from '../components/charts'
 import { PageHeader, useCrumbs } from '../components/shell'
-import { cx, ErrorState, FormSquares, Panel, PanelHeader, Select, Skeleton, Stagger, StaggerItem, TeamBadge } from '../components/ui'
+import { cx, ErrorState, FormSquares, Panel, PanelHeader, Select, Skeleton, Tabs, TeamBadge } from '../components/ui'
 import { api, useApi, useTeams, type LeagueCode, type Meta, type TableRow, teamName as tn } from '../lib/api'
 import { LEAGUES, num, seasonLabel, signed } from '../lib/format'
 
@@ -16,8 +17,8 @@ function Headlines({ rows, league, season }: { rows: TableRow[]; league: string;
   const attack = by((r) => r.xg_for / Math.max(r.played, 1))
   const tiles = [
     { label: 'Líder', team: leader, value: `${leader.pts} pts`, sub: `${leader.won}-${leader.drawn}-${leader.lost} · ${num(leader.xpts, 1)} xPts`, tone: '' },
-    { label: 'Más puntos de los que merece', team: lucky, value: signed(lucky.pts - lucky.xpts, 1), sub: `${lucky.pts} pts con ${num(lucky.xpts, 1)} esperados`, tone: 'text-pos' },
-    { label: 'Menos puntos de los que merece', team: unlucky, value: signed(unlucky.pts - unlucky.xpts, 1), sub: `${unlucky.pts} pts con ${num(unlucky.xpts, 1)} esperados`, tone: 'text-neg' },
+    { label: 'Por encima del xPts', team: lucky, value: signed(lucky.pts - lucky.xpts, 1), sub: `${lucky.pts} pts con ${num(lucky.xpts, 1)} esperados`, tone: 'text-pos' },
+    { label: 'Por debajo del xPts', team: unlucky, value: signed(unlucky.pts - unlucky.xpts, 1), sub: `${unlucky.pts} pts con ${num(unlucky.xpts, 1)} esperados`, tone: 'text-neg' },
     { label: 'Mejor ataque por xG', team: attack, value: num(attack.xg_for / Math.max(attack.played, 1)), sub: 'xG por partido', tone: '' },
   ]
   return (
@@ -45,14 +46,27 @@ function Headlines({ rows, league, season }: { rows: TableRow[]; league: string;
 
 type SortKey = 'pos' | 'pts' | 'xpts' | 'xg_for' | 'xg_against' | 'xg_diff' | 'gd'
 
+const TABS = [
+  { value: "clasificacion", label: "Clasificación" },
+  { value: "proyeccion", label: "Proyección" },
+  { value: "ataque-defensa", label: "Ataque y defensa" },
+]
+
 export default function League() {
   const { league = 'SP1' } = useParams() as { league: LeagueCode }
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  const requestedTab = params.get("tab")
+  const tab = TABS.find((t) => t.value === requestedTab)?.value ?? "clasificacion"
+  const setParam = (key: string, value: string) => setParams((previous) => {
+    const next = new URLSearchParams(previous)
+    next.set(key, value)
+    return next
+  })
   const { data: meta } = useApi<Meta>(api.meta)
   const seasons = meta?.leagues.find((l) => l.code === league)?.seasons ?? []
   const season = Number(params.get('temporada')) || seasons.at(-1)
-  const { data, error } = useApi<{ rows: TableRow[] }>(season ? api.table(league, season) : null)
+  const { data, error } = useApi<{ rows: TableRow[] }>(season && tab !== "proyeccion" ? api.table(league, season) : null)
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'pos', dir: 1 })
   const info = LEAGUES[league]
   const { crest } = useTeams()
@@ -85,21 +99,24 @@ export default function League() {
     <>
       <PageHeader
         title={info.name}
-        sub={season ? `Temporada ${seasonLabel(season)} · clasificación con goles esperados (xG) y puntos esperados (xPts)` : ' '}
-        actions={
+        sub={tab !== "proyeccion" && season ? `Temporada ${seasonLabel(season)}` : undefined}
+        actions={tab !== "proyeccion" &&
           <Select
             label="Temporada"
             value={season}
-            onChange={(v) => setParams({ temporada: v }, { replace: true })}
+            onChange={(v) => setParam("temporada", v)}
             options={[...seasons].reverse().map((x) => ({ value: x, label: seasonLabel(x) }))}
           />
         }
       />
-      {error && <ErrorState message="No se pudo cargar la clasificación." />}
-      <Stagger>
-      <StaggerItem>{data && season ? <Headlines rows={data.rows} league={league} season={season} /> : <Skeleton className="mb-6 h-[104px] w-full rounded-panel" />}</StaggerItem>
-      <StaggerItem className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_480px]">
-        <Panel className="overflow-x-auto">
+      <div className="mb-6"><Tabs id="league" tabs={TABS} value={tab} onChange={(v) => setParam("tab", v)} /></div>
+      {tab === "proyeccion" && <LeagueProjection key={league} league={league} />}
+      {tab !== "proyeccion" && error && <ErrorState message="No se pudieron cargar los datos de la liga." />}
+      {tab !== "proyeccion" && !error && data?.rows.length === 0 && <Panel className="p-6 text-label text-muted">Sin partidos en esta temporada</Panel>}
+      {tab === "clasificacion" && !error && data?.rows.length !== 0 && (
+        <div>
+          {data && season ? <Headlines rows={data.rows} league={league} season={season} /> : <Skeleton className="mb-6 h-[104px] w-full rounded-panel" />}
+          <Panel className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[760px] text-label">
             <thead className="border-b border-line text-caption text-muted">
               <tr>
@@ -129,7 +146,6 @@ export default function League() {
                 return (
                   <tr
                     key={r.team}
-                    onClick={() => navigate(`/equipos/${league}/${encodeURIComponent(r.team)}?temporada=${season}`)}
                     className="h-11 cursor-default transition-colors hover:bg-surface-2"
                   >
                     <td className="num relative w-10 px-2 text-right text-muted">
@@ -140,10 +156,10 @@ export default function League() {
                       {r.pos}
                     </td>
                     <td className="px-2">
-                      <span className="flex items-center gap-2.5">
+                      <Link to={`/equipos/${league}/${encodeURIComponent(r.team)}?temporada=${season}`} className="inline-flex items-center gap-2.5 hover:underline">
                         <TeamBadge team={r.team} size={20} />
                         <span className="truncate font-medium">{tn(r.team)}</span>
-                      </span>
+                      </Link>
                     </td>
                     <td className="num px-2 text-right text-muted">{r.played}</td>
                     <td className="num px-2 text-right text-muted">{r.won}-{r.drawn}-{r.lost}</td>
@@ -160,9 +176,12 @@ export default function League() {
               })}
             </tbody>
           </table>
-        </Panel>
+          </Panel>
+        </div>
+      )}
+      {tab === "ataque-defensa" && !error && data?.rows.length !== 0 && (
         <Panel>
-          <PanelHeader title="Ataque frente a defensa" sub="xG por partido a favor y en contra · arriba a la derecha, los mejores" />
+          <PanelHeader title="Ataque y defensa" sub="xG por partido" aside={<Legend items={[{ label: "Primeros cuatro", color: "var(--accent)" }]} />} />
           <div className="p-4">
             {data ? (
               <Scatter
@@ -175,7 +194,7 @@ export default function League() {
                   image: crest(r.team),
                 }))}
                 xLabel="xG a favor"
-                yLabel="Mejor defensa (menos xG en contra)"
+                yLabel="xG en contra"
                 invertY
                 height={420}
                 onSelect={(t) => navigate(`/equipos/${league}/${encodeURIComponent(t)}?temporada=${season}`)}
@@ -183,11 +202,9 @@ export default function League() {
             ) : (
               <Skeleton className="h-[420px] w-full" />
             )}
-            <p className="mt-2 text-caption text-muted">Con aro verde, los cuatro primeros de la clasificación. Pasa el ratón por un escudo para ver el nombre.</p>
           </div>
         </Panel>
-      </StaggerItem>
-      </Stagger>
+      )}
     </>
   )
 }
