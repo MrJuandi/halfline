@@ -232,12 +232,10 @@ function PredictionMarkets() {
       <div className={cx(WRAP, 'grid gap-14 lg:grid-cols-[5fr_7fr] lg:gap-20')}>
         <div>
           <Rise>
-            <h2 className={H2}>Polymarket cobra menos. No cero.</h2>
+            <h2 className={H2}>Todos se llevan su parte.</h2>
           </Rise>
           <Rise i={1} className={cx(LEAD, 'mt-8 max-w-[38ch]')}>
-            {m
-              ? `En los mismos ${int(m.n)} partidos, las cuotas de las casas suman de media un ${pct(1 + m.books.mean, 1)}. En Polymarket el precio suma un ${pct(1 + m.polymarket.mean, 1)}, pero es el punto medio entre compra y venta: para comprar los tres resultados se paga algo más en cada uno y, cuando está activada, una comisión aparte.`
-              : 'Las casas meten su margen dentro de la cuota. En Polymarket el coste está en la diferencia entre compra y venta y en una comisión aparte cuando está activada.'}
+            {`Las casas meten su margen en la cuota${m ? `: de media, sus probabilidades suman un ${pct(1 + m.books.mean, 1)}` : ''}. Los mercados de predicción como Polymarket lo cobran de otra forma, con la diferencia entre comprar y vender y una comisión, pero también se quedan un porcentaje. Para ganar, hay que superar ese porcentaje.`}
           </Rise>
           <Rise i={2} className="mt-6 max-w-[42ch] text-[16px] leading-[1.6] text-muted">
             Y aciertan lo mismo. Ningún modelo propio les gana todavía: lo decimos porque es lo que dicen los datos, y porque saberlo es el punto de partida.

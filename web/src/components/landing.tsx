@@ -250,16 +250,16 @@ export function MarginHistogram({ m }: { m: Markets }) {
   const hi = 0.1
   const idx = m.edges.map((e, i) => ({ e, i })).filter(({ e }) => e >= lo - 1e-9 && e < hi - 1e-9)
   const bw = (W - pad.l - pad.r) / idx.length
-  const max = Math.max(...m.books.hist, ...m.polymarket.hist)
+  const max = Math.max(...m.books.hist)
   const x = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (W - pad.l - pad.r)
   const h = (c: number) => (c / max) * (H - pad.t - pad.b)
+  // Solo casas: el precio histórico de Polymarket es el punto medio y no refleja lo que cobra.
   const series = [
-    { key: 'polymarket', hist: m.polymarket.hist, color: 'var(--accent)', mean: m.polymarket.mean, label: 'Polymarket' },
     { key: 'books', hist: m.books.hist, color: 'var(--away)', mean: m.books.mean, label: 'Casas' },
   ]
   return (
     <figure data-ui className="w-full">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={`Suma de probabilidades en ${m.n} partidos: Polymarket ${pct(1 + m.polymarket.mean, 1)}, casas ${pct(1 + m.books.mean, 1)}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={`Suma de probabilidades de las casas en ${m.n} partidos: ${pct(1 + m.books.mean, 1)} de media`}>
         {series.map((s, si) =>
           idx.map(({ i, e }, j) => (
             <motion.rect
@@ -278,7 +278,7 @@ export function MarginHistogram({ m }: { m: Markets }) {
         )}
         <line x1={x(0)} x2={x(0)} y1={pad.t} y2={H - pad.b + 4} stroke="var(--text)" strokeWidth={1.5} />
         {series.map((s) => (
-          <text key={s.key} className="hidden md:inline" x={x(s.mean) + (s.key === 'polymarket' ? 30 : 0)} y={H - pad.b - h(Math.max(...s.hist)) - 10} fill={s.color} fontSize={13} fontWeight={600} textAnchor={s.key === 'polymarket' ? 'start' : 'middle'}>
+          <text key={s.key} className="hidden md:inline" x={x(s.mean)} y={H - pad.b - h(Math.max(...s.hist)) - 10} fill={s.color} fontSize={13} fontWeight={600} textAnchor="middle">
             {s.label} {pct(1 + s.mean, 1)}
           </text>
         ))}
@@ -293,7 +293,7 @@ export function MarginHistogram({ m }: { m: Markets }) {
             {s.label} <span className="tnum font-semibold">{pct(1 + s.mean, 1)}</span>
           </span>
         ))}
-        <span className="text-muted">Polymarket: punto medio, no lo que se paga al comprar</span>
+        <span className="text-muted">Todo lo que pasa de 100 % se lo queda la casa</span>
       </div>
       <figcaption className="sr-only">Distribución de la suma de las tres probabilidades implícitas antes del partido.</figcaption>
     </figure>
