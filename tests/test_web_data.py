@@ -249,13 +249,10 @@ def test_new_endpoints_404_without_artifacts(tmp_path, monkeypatch):
     explain._explanation.cache_clear()
     try:
         client = app.test_client()
-        for endpoint in ("/api/model/xg", "/api/model/live", "/api/model/explain",
-                         "/api/leagues/SP1/projection", "/api/leagues/ZZ/projection"):
+        for endpoint in ("/api/model/explain", "/api/leagues/SP1/projection", "/api/leagues/ZZ/projection"):
             response = client.get(endpoint)
             assert response.status_code == 404
             assert response.get_json()["error"] == "not_found"
-        (tmp_path / "xg_model.json").write_text('{"n": 123}')
-        assert client.get("/api/model/xg").get_json() == {"n": 123}
         (tmp_path / "season_sim.json").write_text('{"leagues":{"SP1":{"remaining":25}}}')
         assert client.get("/api/leagues/SP1/projection").get_json() == {"remaining": 25}
         assert client.get("/api/leagues/ZZ/projection").status_code == 404
@@ -264,14 +261,14 @@ def test_new_endpoints_404_without_artifacts(tmp_path, monkeypatch):
         explain._explanation.cache_clear()
 
 
-def test_match_detail_enriches_shots_and_live_with_optional_artifacts(tmp_path, monkeypatch):
+def test_match_detail_uses_optional_scorelines(tmp_path, monkeypatch):
     import pandas as pd
 
     from futdata import web_data
     from futdata.api import app
 
     monkeypatch.setattr(web_data, "PROCESSED", tmp_path)
-    rec = {"match_id": "m1", "pitch_dir": str(tmp_path), "league": "SP1", "season": 2025,
+    rec = {"match_id": "m1", "pitch_dir": None, "league": "SP1", "season": 2025,
            "kickoff": "2025-10-01T15:00:00+00:00", "home": "A", "away": "B", "home_goals": 2, "away_goals": 1,
            "home_xg": None, "away_xg": None, "mkt_home": None, "mkt_draw": None, "mkt_away": None,
            "has_heatmaps": False}
@@ -280,23 +277,10 @@ def test_match_detail_enriches_shots_and_live_with_optional_artifacts(tmp_path, 
     monkeypatch.setattr(web_data, "_stats_by_key", dict)
     monkeypatch.setattr(web_data, "_last_results", lambda *_: [])
     monkeypatch.setattr(web_data, "_model_by_id", dict)
-    (tmp_path / "shots.json").write_text('{"data":{"periods":[{"shots":[{"id":"s1"},{"id":"s2"}]}]}}')
     client = app.test_client()
-    empty = client.get("/api/matches/m1").get_json()
-    assert empty["scorelines"] is None and empty["live"] is None
-    assert [s["xg_own"] for s in empty["shots"]] == [None, None]
+    assert client.get("/api/matches/m1").get_json()["scorelines"] is None
 
-    rows = [("m1", "s1", 0.24), ("m2", "s2", 0.78)]
-    pd.DataFrame(rows, columns=["match_id", "shot_id", "xg_own"]).to_parquet(tmp_path / "shots_xg.parquet")
-    rows = [("m1", 7, 0.5, 0.3, 0.2), ("m1", 0, 0.4, 0.3, 0.3), ("m2", 0, 0.5, 0.2, 0.3)]
-    pd.DataFrame(rows, columns=["match_id", "minute", "p_home", "p_draw", "p_away"]).to_parquet(
-        tmp_path / "live_probs.parquet")
     (tmp_path / "model_report.json").write_text('{"elegidos":{"Dixon-Coles xG/goles":{"rho":-0.1}}}')
     cols = ["match_id", "Dixon-Coles xG/goles|lam_home", "Dixon-Coles xG/goles|lam_away"]
     pd.DataFrame([("m1", 1.6, 1.1)], columns=cols).to_parquet(tmp_path / "model_predictions.parquet")
-    detail = client.get("/api/matches/m1").get_json()
-    assert [s["shot_id"] for s in detail["shots"]] == ["s1", "s2"]
-    assert [s["xg_own"] for s in detail["shots"]] == [0.24, None]
-    assert detail["live"] == [{"minute": 0, "home": 0.4, "draw": 0.3, "away": 0.3},
-                              {"minute": 7, "home": 0.5, "draw": 0.3, "away": 0.2}]
-    assert detail["scorelines"]["lam_home"] == 1.6
+    assert client.get("/api/matches/m1").get_json()["scorelines"]["lam_home"] == 1.6

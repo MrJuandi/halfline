@@ -196,16 +196,6 @@ def model_explain():
     return jsonify(data)
 
 
-@app.get("/api/model/xg")
-@app.get("/api/model/live")
-def model_details():
-    model = request.path.rsplit("/", 1)[-1]
-    data = web_data.model_artifact(f"{model}_model.json")
-    if data is None:
-        return _error(404, "not_found", f"Sin evaluación del modelo {model}")
-    return jsonify(data)
-
-
 @app.get("/api/markets")
 def markets():
     data = web_data.markets()

@@ -268,19 +268,6 @@ def _past_scorelines(match_id: str) -> dict | None:
     return simulate.scorelines(*rates, params["rho"]) if rates is not None else None
 
 
-@functools.lru_cache(maxsize=2)
-def _live_by_match(path: Path, version: int) -> dict:
-    frame = _parquet_columns(path, version, ("match_id", "minute", "p_home", "p_draw", "p_away"))
-    frame = frame.sort_values("minute").rename(columns={f"p_{side}": side for side in SIDES})
-    return {match_id: rows.drop(columns="match_id").to_dict("records") for match_id, rows in frame.groupby("match_id")}
-
-
-@functools.lru_cache(maxsize=2)
-def _xg_by_shot(path: Path, version: int) -> dict:
-    frame = _parquet_columns(path, version, ("match_id", "shot_id", "xg_own")).dropna()
-    return {(match_id, str(shot_id)): xg for match_id, shot_id, xg in frame.itertuples(index=False, name=None)}
-
-
 def _season_of(kickoff: pd.Timestamp) -> int:
     """Temporada (año de inicio) de un partido: de julio a junio."""
     return kickoff.year if kickoff.month >= 7 else kickoff.year - 1
@@ -679,7 +666,6 @@ def _read_shots(folder: Path, home_id: str | None) -> list:
         for s in period.get("shots") or []:
             player = s.get("player") or {}
             out.append({
-                "shot_id": s.get("id"),
                 "side": "home" if s.get("team_id") == home_id else "away",
                 "player": player.get("name"),
                 "minute": s.get("minute"),
@@ -785,13 +771,6 @@ def match_detail(match_id: str) -> dict | None:
         home_id = ((_read_json(folder / "match.json") or {}).get("home_team") or {}).get("id")
 
     shots = _read_shots(folder, home_id) if folder is not None else []
-    xg_path = PROCESSED / "shots_xg.parquet"
-    xg_version = _file_version(xg_path) if shots else None
-    own_xg = _xg_by_shot(xg_path, xg_version) if xg_version is not None else {}
-    shots = [{**shot, "xg_own": own_xg.get((match_id, str(shot["shot_id"])))} for shot in shots]
-    live_path = PROCESSED / "live_probs.parquet"
-    live_version = _file_version(live_path)
-    live = _live_by_match(live_path, live_version).get(match_id) if live_version is not None else None
     momentum = _read_momentum(folder) if folder is not None else []
     events = _read_events(folder, home_id) if folder is not None else []
     lineups = _read_lineups(folder) if folder is not None else None
@@ -825,7 +804,6 @@ def match_detail(match_id: str) -> dict | None:
         },
         "stats": stats_out,
         "scorelines": _past_scorelines(match_id),
-        "live": live,
         "shots": shots,
         "momentum": momentum,
         "events": events,

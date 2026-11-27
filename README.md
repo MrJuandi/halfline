@@ -78,8 +78,6 @@ python -m futdata.polymarket open   # mercados abiertos de la jornada
 python -m futdata.features          # tabla de variables
 python -m futdata.models.evaluate   # entrenamiento y evaluación
 python -m futdata.models.simulate   # proyección de temporada
-python -m futdata.models.xg         # modelo propio de xG por tiro
-python -m futdata.models.live       # probabilidades 1X2 en directo
 ```
 
 PitchAPI necesita una clave en `.env`:
@@ -107,12 +105,10 @@ python -m pytest
 | `GET /api/meta` | Cobertura y fecha de los datos |
 | `GET /api/upcoming?days=` | Próximos partidos con probabilidades, marcadores y fuente de mercado |
 | `GET /api/matches?league=&season=&team=&limit=` | Partidos jugados |
-| `GET /api/matches/<match_id>` | Ficha del partido, marcadores previstos, xG por tiro y probabilidades en directo |
+| `GET /api/matches/<match_id>` | Ficha del partido con marcadores previstos |
 | `GET /api/leagues/<league>/table?season=` | Clasificación con xG y xPts |
 | `GET /api/leagues/<league>/projection` | Proyección de la clasificación y probabilidades por zona |
 | `GET /api/model/explain` | Parámetros, curva de probabilidad, ratings y ejemplo de Elo + plantilla |
-| `GET /api/model/xg` | Evaluación del modelo propio de xG por tiro |
-| `GET /api/model/live` | Evaluación del modelo de probabilidades en directo |
 | `GET /api/teams/<league>/<team>?season=` | Página de equipo |
 | `GET /api/teams` | Equipos disponibles |
 
