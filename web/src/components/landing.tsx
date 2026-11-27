@@ -293,7 +293,7 @@ export function MarginHistogram({ m }: { m: Markets }) {
             {s.label} <span className="tnum font-semibold">{pct(1 + s.mean, 1)}</span>
           </span>
         ))}
-        <span className="text-muted">100 % = sin margen en el precio</span>
+        <span className="text-muted">Polymarket: punto medio, no lo que se paga al comprar</span>
       </div>
       <figcaption className="sr-only">Distribución de la suma de las tres probabilidades implícitas antes del partido.</figcaption>
     </figure>
