@@ -2,8 +2,9 @@
 import math
 
 import pandas as pd
+import pytest
 
-from futdata.polymarket import _price_at, fd_snapshot_time
+from futdata.polymarket import _price_at, fd_snapshot_time, open_prices
 
 
 def test_fd_snapshot_time():
@@ -21,3 +22,20 @@ def test_price_at_uses_last_price_before():
     hist = [{"t": 0, "p": 0.4}, {"t": 3600, "p": 0.5}, {"t": 7200, "p": 0.9}]
     assert _price_at(hist, 5400) == (0.5, 0.5)
     assert math.isnan(_price_at(hist, -1)[0])
+
+
+@pytest.mark.parametrize(("home", "formed"), [(0.469, False), (0.47, True), (0.56, True), (0.561, False)])
+def test_open_prices_formed_threshold_includes_boundaries(home, formed):
+    slug = "lal-a-b-2026-11-27"
+    event = {"slug": slug,
+             "teams": [{"ordering": "home", "name": "A", "abbreviation": "a"},
+                       {"ordering": "away", "name": "B", "abbreviation": "b"}],
+             "markets": [{"slug": f"{slug}-{side}", "outcomes": '["Yes", "No"]',
+                          "outcomePrices": f'["{p}", "{1 - p}"]'}
+                         for side, p in zip(("a", "draw", "b"), (home, 0.25, 0.25))]}
+    result = open_prices(event)
+    if formed:
+        assert result[0] == {"home": "A", "away": "B"}
+        assert sum(result[1].values()) == pytest.approx(1)
+    else:
+        assert result is None
