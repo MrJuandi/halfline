@@ -24,8 +24,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from futdata import polymarket
 from futdata.common import LEAGUES, RAW, utcnow
 from futdata.matches import PROCESSED
+from futdata.models import simulate
 from futdata.models.margin import fair
 
 PITCHAPI = RAW / "pitchapi" / "match"
@@ -124,6 +126,32 @@ def _read_json(path: Path):
     return json.loads(path.read_bytes()).get("data")
 
 
+def _file_version(path: Path) -> int | None:
+    try:
+        return path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
+@functools.lru_cache(maxsize=64)
+def _json_file(path: Path, version: int):
+    return json.loads(path.read_bytes())
+
+
+def _optional_json(path: Path):
+    version = _file_version(path)
+    return None if version is None else _json_file(path, version)
+
+
+def model_artifact(filename: str):
+    return _optional_json(PROCESSED / filename)
+
+
+def projection(league: str) -> dict | None:
+    result = model_artifact("season_sim.json")
+    return result["leagues"].get(league) if result is not None else None
+
+
 def _pitch_dir(league: str, season: int, pitchapi_id) -> Path | None:
     if not isinstance(pitchapi_id, str) or not pitchapi_id:
         return None
@@ -199,7 +227,8 @@ def _feature_by_id() -> dict:
 
 
 # Modelo propio que se enseña en la web: el mejor sin cuotas en el test 2025/26–2026/27.
-SHOWN_MODEL = "Elo ajustado"
+SHOWN_MODEL = "Elo + plantilla"
+SIDES = ("home", "draw", "away")
 
 
 @functools.lru_cache(maxsize=None)
@@ -213,55 +242,130 @@ def _model_by_id() -> dict:
     return {r[0]: {"home": r[1], "draw": r[2], "away": r[3]} for r in df.itertuples(index=False)}
 
 
+@functools.lru_cache(maxsize=4)
+def _parquet_columns(path: Path, version: int, columns: tuple[str, ...]) -> pd.DataFrame:
+    return pd.read_parquet(path, columns=list(columns))
+
+
+@functools.lru_cache(maxsize=2)
+def _scored_lambdas(path: Path, version: int) -> dict:
+    import pyarrow.parquet as pq
+
+    cols = [f"{simulate.DC_MODEL}|{c}" for c in ("lam_home", "lam_away")]
+    if not set(cols).issubset(pq.read_schema(path).names):
+        return {}
+    frame = _parquet_columns(path, version, ("match_id", *cols)).dropna()
+    return {match_id: (lh, la) for match_id, lh, la in frame.itertuples(index=False, name=None)}
+
+
+def _past_scorelines(match_id: str) -> dict | None:
+    params = _dc_params()
+    path = PROCESSED / "model_predictions.parquet"
+    version = _file_version(path)
+    if params is None or version is None:
+        return None
+    rates = _scored_lambdas(path, version).get(match_id)
+    return simulate.scorelines(*rates, params["rho"]) if rates is not None else None
+
+
 def _season_of(kickoff: pd.Timestamp) -> int:
     """Temporada (año de inicio) de un partido: de julio a junio."""
     return kickoff.year if kickoff.month >= 7 else kickoff.year - 1
 
 
-def elo_state(history: pd.DataFrame, params: dict) -> dict:
+def elo_state(history: pd.DataFrame, params: dict, squad: dict | None = None) -> dict:
     """Estado de SHOWN_MODEL tras el último partido de `history` (tabla de futdata.models.data.load).
 
     Mismo procedimiento que la evaluación: Elo con los parámetros elegidos en validación y capa
     logística sobre la diferencia de Elo, entrenada con las temporadas anteriores a la del partido.
     """
     from futdata.models import ratings
-    diff, final = ratings.elo_pass(history, k=params["k"], home=params["home"],
-                                   start_new=params["start_new"], xg_weight=params["xg_weight"])
+    if squad is None and "value_weight" in params:
+        squad = _squad_values(history)
+    kwargs = {k: params[k] for k in ("k", "home", "start_new", "xg_weight")}
+    diff, final = ratings.elo_pass(history, **kwargs, squad=squad, value_weight=params.get("value_weight", 0))
     return {"history": history, "diff": diff.to_frame("r"), "ratings": final, "home_adv": params["home"],
             "last_kickoff": history.kickoff.max(), "layers": {}}
+
+
+def elo_layer(state: dict, season: int):
+    """Capa logística compartida por la predicción y la curva de explicación."""
+    from futdata.models import evaluate
+
+    if season not in state["layers"]:
+        history = state["history"]
+        train = (history.season >= evaluate.FIRST_PRED) & (history.season < season)
+        state["layers"][season] = (evaluate.logistic().fit(state["diff"][train], history.result[train])
+                                   if train.any() else None)
+    return state["layers"][season]
 
 
 def elo_forecast(state: dict, home: str, away: str, kickoff: pd.Timestamp) -> dict | None:
     """Probabilidades 1X2 de un partido futuro. None si algún equipo no tiene historial o si el
     estado incluye partidos jugados a la vez o después del saque inicial (no sería fuera de muestra)."""
-    from futdata.models import evaluate
     if home not in state["ratings"] or away not in state["ratings"] or kickoff <= state["last_kickoff"]:
         return None
-    season = _season_of(kickoff)
-    if season not in state["layers"]:
-        h = state["history"]
-        train = (h.season >= evaluate.FIRST_PRED) & (h.season < season)
-        state["layers"][season] = (evaluate.logistic().fit(state["diff"][train], h.result[train])
-                                   if train.any() else None)
-    layer = state["layers"][season]
+    layer = elo_layer(state, _season_of(kickoff))
     if layer is None:
         return None
     r = state["ratings"][home] - state["ratings"][away] + state["home_adv"]
     p = layer.predict_proba(pd.DataFrame({"r": [r]}))[0]
-    return dict(zip(("home", "draw", "away"), (float(x) for x in p)))
+    return dict(zip(SIDES, (float(x) for x in p)))
+
+
+def _elo_params() -> dict | None:
+    chosen = (model_artifact("model_report.json") or {}).get("elegidos", {})
+    if not chosen.get(SHOWN_MODEL) or not chosen.get("Elo ajustado"):
+        return None
+    p = chosen["Elo ajustado"]
+    return {**{k: p[k] for k in ("k", "home", "start_new", "xg_weight")}, **chosen[SHOWN_MODEL]}
+
+
+def _squad_values(history: pd.DataFrame) -> dict:
+    from futdata.models import squads
+
+    values = squads.values(history)
+    return {(r.league, r.season, r.team): np.log(r.squad_value)
+            for r in values.itertuples(index=False) if np.isfinite(r.squad_value) and r.squad_value > 0}
+
+
+@functools.lru_cache(maxsize=1)
+def _played_history() -> pd.DataFrame:
+    from futdata.models import data
+
+    return data.load().loc[lambda df: df.kickoff < pd.Timestamp.now(tz="UTC")]
+
+
+@functools.lru_cache(maxsize=1)
+def _upcoming_squad() -> dict:
+    return _squad_values(_played_history())
 
 
 @functools.lru_cache(maxsize=1)
 def _upcoming_state() -> dict | None:
-    """elo_state con todos los partidos jugados y los parámetros de model_report.json."""
-    report = PROCESSED / "model_report.json"
-    if not report.is_file():
+    """Estado del Elo y valor de plantillas con todos los partidos jugados."""
+    params = _elo_params()
+    if params is None or not (PROCESSED / "matches.parquet").is_file():
         return None
-    params = json.loads(report.read_bytes()).get("elegidos", {}).get(SHOWN_MODEL)
-    if not params:
-        return None
-    from futdata.models import data
-    return elo_state(data.load(), params)
+    return elo_state(_played_history(), params, _upcoming_squad())
+
+
+def _dc_params() -> dict | None:
+    return (model_artifact("model_report.json") or {}).get("elegidos", {}).get(simulate.DC_MODEL)
+
+
+@functools.lru_cache(maxsize=16)
+def _upcoming_scorelines(league: str, season: int) -> dict:
+    params = _dc_params()
+    if params is None or not (PROCESSED / "matches.parquet").is_file():
+        return {}
+    history = _played_history()
+    played = history[(history.league == league) & (history.season == season)]
+    fixtures = simulate.remaining_fixtures(played)
+    cutoff = pd.Timestamp.now(tz="UTC")
+    lam = simulate.forecast_lambdas(history, league, season, fixtures, params, cutoff)
+    return {pair: simulate.scorelines(*rates, params["rho"])
+            for pair, rates in zip(fixtures, lam, strict=True)}
 
 
 @functools.lru_cache(maxsize=None)
@@ -337,6 +441,43 @@ def _fixture_markets() -> dict:
             continue
         p = fair(np.array([odds], dtype=float))[0]
         out[key] = {"home": p[0], "draw": p[1], "away": p[2]}
+    return out
+
+
+@functools.lru_cache(maxsize=2)
+def _polymarket_names(path: Path, version: int | None) -> dict:
+    if version is None:
+        return {}
+    linked = _parquet_columns(path, version, ("league", "pm_home", "pm_away", "home", "away"))
+    return polymarket.team_mapping(linked).to_dict()
+
+
+@functools.lru_cache(maxsize=8)
+def _polymarket_events(path: Path, version: int) -> list:
+    out = []
+    for event in json.loads(path.read_bytes()):
+        entry = polymarket.open_prices(event)
+        if entry is not None and event.get("startTime"):
+            out.append((pd.to_datetime(event["startTime"], utc=True), *entry))
+    return out
+
+
+def _polymarket_markets(now: datetime, end: datetime) -> dict:
+    history = PROCESSED / "polymarket.parquet"
+    names = _polymarket_names(history, _file_version(history))
+    out = {}
+    for league in polymarket.SERIES:
+        path = polymarket.OUT / "open" / f"{league}.json"
+        version = _file_version(path)
+        if version is None:
+            continue
+        for kickoff, teams, prices in _polymarket_events(path, version):
+            if not (now <= kickoff <= end):
+                continue
+            home = names.get((league, teams["home"]), teams["home"])
+            away = names.get((league, teams["away"]), teams["away"])
+            local_date = kickoff.tz_convert("Europe/London").date()
+            out[(league, local_date, home, away)] = prices
     return out
 
 
@@ -662,6 +803,7 @@ def match_detail(match_id: str) -> dict | None:
                       if match_id in _model_by_id() else None),
         },
         "stats": stats_out,
+        "scorelines": _past_scorelines(match_id),
         "shots": shots,
         "momentum": momentum,
         "events": events,
@@ -856,20 +998,23 @@ def markets() -> dict | None:
 
 @_public
 def upcoming(days: int = 21) -> list:
-    """Partidos programados entre ahora y `days` días, con cuotas si fixtures.csv las trae y
-    probabilidades de SHOWN_MODEL calculadas solo con partidos ya jugados."""
+    """Jornada con Elo, marcadores de Dixon-Coles y mercado de casas o Polymarket."""
     now = datetime.now(timezone.utc)
     end = now + timedelta(days=int(days))
+    if not TEAM_NAMES.is_file():
+        return []
     names = _espn_names()
     markets = _fixture_markets()
+    poly = _polymarket_markets(now, end)
     state = _upcoming_state()
     found: dict[tuple, dict] = {}
     for league in LEAGUES:
         for ym in _months(now, end):
             path = ESPN_SCOREBOARD / league / f"{ym}.json"
-            if not path.is_file():
+            version = _file_version(path)
+            if version is None:
                 continue
-            for ev in json.loads(path.read_bytes()).get("events") or []:
+            for ev in _json_file(path, version).get("events") or []:
                 comp = ev["competitions"][0]
                 if comp["status"]["type"]["name"] != "STATUS_SCHEDULED":
                     continue
@@ -881,13 +1026,21 @@ def upcoming(days: int = 21) -> list:
                 home = names.get((league, sides["home"]), sides["home"])
                 away = names.get((league, sides["away"]), sides["away"])
                 local_date = kickoff.tz_convert("Europe/London").date()
+                key = (league, local_date, home, away)
+                market = markets.get(key)
+                source = "casas" if market is not None else None
+                if market is None:
+                    market = poly.get(key)
+                    source = "polymarket" if market is not None else None
                 found[(league, ev["id"])] = {
                     "league": league,
                     "kickoff": _iso(kickoff),
                     "home": home,
                     "away": away,
                     "espn_id": ev["id"],
-                    "market": markets.get((league, local_date, home, away)),
+                    "market": market,
+                    "market_source": source,
                     "model": elo_forecast(state, home, away, kickoff) if state else None,
+                    "scorelines": _upcoming_scorelines(league, _season_of(kickoff)).get((home, away)),
                 }
     return sorted(found.values(), key=lambda x: x["kickoff"])

@@ -13,10 +13,13 @@ Uso:  python -m futdata.api      (sirve en 127.0.0.1:8000, sin debug)
 """
 from __future__ import annotations
 
+import os
+
 from flask import Flask, jsonify, request, send_from_directory
 
 from futdata import players_web, team_analysis, web_data
 from futdata.common import RAW
+from futdata.models import explain
 
 CREST_DIR = RAW / "crests"
 CREST_MAX_AGE = 7 * 24 * 3600
@@ -72,6 +75,14 @@ def table(league: str):
     data = web_data.table(league, season)
     if data is None:
         return _error(404, "not_found", "Liga o temporada no encontrada")
+    return jsonify(data)
+
+
+@app.get("/api/leagues/<league>/projection")
+def projection(league: str):
+    data = web_data.projection(league)
+    if data is None:
+        return _error(404, "not_found", "Sin proyección para esta liga")
     return jsonify(data)
 
 
@@ -177,6 +188,14 @@ def model_eval():
     return jsonify(data)
 
 
+@app.get("/api/model/explain")
+def model_explain():
+    data = explain.model_explain()
+    if data is None:
+        return _error(404, "not_found", "Sin explicación del modelo")
+    return jsonify(data)
+
+
 @app.get("/api/markets")
 def markets():
     data = web_data.markets()
@@ -195,4 +214,4 @@ def upcoming():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=8000, debug=False)
+    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "8000")), debug=False)

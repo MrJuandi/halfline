@@ -19,7 +19,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-from futdata.common import RAW, Client, fetch_to, log, validate_json
+from futdata.common import RAW, Client, fetch_to, log, validate_json, write_raw
 
 SOURCE = "polymarket"
 GAMMA = "https://gamma-api.polymarket.com"
@@ -56,6 +56,79 @@ def is_match_1x2(event: dict) -> bool:
     """El evento principal del partido: '<liga>-<local>-<visitante>-AAAA-MM-DD' con sus 3 mercados.
     La serie incluye además eventos de marcador exacto, goles, hándicap y jugadores."""
     return bool(MATCH_SLUG.match(event.get("slug", ""))) and len(event.get("markets", [])) == 3
+
+
+def download_open() -> dict:
+    """Actualiza los eventos abiertos de cada liga si se descargan todas sus páginas."""
+    client = Client(min_interval=0.2)
+    folder = OUT / "open"
+    summary = {}
+    for league, series in SERIES.items():
+        events = []
+        offset = 0
+        while True:
+            page_path = folder / "pages" / league / f"{offset:05d}.json"
+            params = {"series_id": series, "closed": "false", "active": "true",
+                      "limit": PAGE, "offset": offset, "order": "id", "ascending": "true"}
+            if not fetch_to(client, SOURCE, f"{GAMMA}/events", page_path, params=params, validate=_validate_events):
+                summary[league] = None
+                break
+            page = json.loads(page_path.read_bytes())
+            events.extend(page)
+            if len(page) < PAGE:
+                write_raw(folder / f"{league}.json", json.dumps(events, separators=(",", ":")).encode())
+                summary[league] = len(events)
+                break
+            offset += PAGE
+        log.info("polymarket abiertos %s: %s", league, summary[league])
+    return summary
+
+
+def _validate_events(content: bytes) -> None:
+    validate_json(content)
+    if not isinstance(json.loads(content), list):
+        raise ValueError("se esperaba una lista de eventos")
+
+
+def _match_markets(event: dict) -> tuple[dict, dict] | None:
+    """Identifica los equipos y las tres preguntas del evento principal."""
+    if not is_match_1x2(event):
+        return None
+    teams = {t.get("ordering"): t for t in event.get("teams") or []}
+    if set(teams) != {"home", "away"}:
+        return None
+    markets = {m["slug"]: m for m in event["markets"]}
+    slug = event["slug"]
+    slugs = {"home": f"{slug}-{teams['home'].get('abbreviation')}", "draw": f"{slug}-draw",
+             "away": f"{slug}-{teams['away'].get('abbreviation')}"}
+    if not all(s in markets for s in slugs.values()):
+        return None
+    names = {side: t.get("alias") or t["name"] for side, t in teams.items()}
+    return names, {label: markets[s] for label, s in slugs.items()}
+
+
+def open_prices(event: dict) -> tuple[dict, dict] | None:
+    """Precios del Sí, normalizados solo si el mercado 1X2 está formado."""
+    parts = _match_markets(event)
+    if parts is None or event.get("closed") or event.get("live") or event.get("ended"):
+        return None
+    names, markets = parts
+    prices = {}
+    for label, market in markets.items():
+        if market.get("closed"):
+            return None
+        try:
+            outcomes = json.loads(market["outcomes"])
+            price = float(json.loads(market["outcomePrices"])[outcomes.index("Yes")])
+        except (KeyError, TypeError, ValueError, IndexError):
+            return None
+        if not 0 <= price <= 1:
+            return None
+        prices[label] = price
+    total = sum(prices.values())
+    if not 0.97 - 1e-12 <= total <= 1.06 + 1e-12:
+        return None
+    return names, {label: price / total for label, price in prices.items()}
 
 
 def _price_job(client: Client, league: str, event: dict, market: dict) -> bool:
@@ -135,29 +208,23 @@ def build():
     for league in SERIES:
         for page in sorted((OUT / "events" / league).glob("*.json")):
             for e in json.loads(page.read_text()):
-                if not is_match_1x2(e):
+                parts = _match_markets(e)
+                if parts is None or not e.get("score"):
                     continue
-                teams = {t.get("ordering"): t for t in e.get("teams") or []}
-                markets = {m["slug"]: m for m in e.get("markets", [])}
-                if set(teams) != {"home", "away"} or not e.get("score"):
-                    continue
-                slugs = {"home": f"{e['slug']}-{teams['home']['abbreviation']}", "draw": f"{e['slug']}-draw",
-                         "away": f"{e['slug']}-{teams['away']['abbreviation']}"}
-                if not all(s in markets for s in slugs.values()):
-                    continue
+                teams, markets = parts
                 kickoff = pd.Timestamp(e["startTime"])
                 hg, ag = (int(x) for x in e["score"].split("-")[:2])
                 row = {"pm_slug": e["slug"], "league": league, "kickoff_pm": kickoff,
-                       "pm_home": teams["home"].get("alias") or teams["home"]["name"],
-                       "pm_away": teams["away"].get("alias") or teams["away"]["name"],
+                       "pm_home": teams["home"], "pm_away": teams["away"],
                        "pm_home_goals": hg, "pm_away_goals": ag, "pm_volume": float(e.get("volume") or 0),
                        "pm_fees": any(m.get("feesEnabled") for m in markets.values())}
                 snaps = {"pre": fd_snapshot_time(kickoff).timestamp(),
                          "close": (kickoff - pd.Timedelta(minutes=1)).timestamp()}
-                for label, slug in slugs.items():
+                for label, market in markets.items():
+                    slug = market["slug"]
                     path = OUT / "prices" / league / f"{slug}.json"
                     hist = json.loads(path.read_text()).get("history", []) if path.exists() else []
-                    row[f"pm_volume_{label}"] = float(markets[slug].get("volume") or 0)
+                    row[f"pm_volume_{label}"] = float(market.get("volume") or 0)
                     for snap, ts in snaps.items():
                         row[f"pm_{snap}_{label}"], row[f"pm_{snap}_age_h_{label}"] = _price_at(hist, ts)
                 rows.append(row)
@@ -170,9 +237,7 @@ def build():
                     left_on=["league", "pm_home_goals", "pm_away_goals"],
                     right_on=["league", "home_goals", "away_goals"], suffixes=("", "_m"))
     cand = cand[(cand.date - cand.date_m).abs() <= pd.Timedelta(days=1)]
-    votes = pd.concat([cand[["league", "pm_home", "home"]].set_axis(["league", "pm", "team"], axis=1),
-                       cand[["league", "pm_away", "away"]].set_axis(["league", "pm", "team"], axis=1)])
-    names = votes.value_counts().reset_index().drop_duplicates(["league", "pm"]).set_index(["league", "pm"]).team
+    names = team_mapping(cand)
     pm["home"] = names.reindex(list(zip(pm.league, pm.pm_home))).values
     pm["away"] = names.reindex(list(zip(pm.league, pm.pm_away))).values
     linked = pm.merge(matches[["match_id", "league", "date", "home", "away"]], on=["league", "home", "away"],
@@ -184,8 +249,25 @@ def build():
     return linked
 
 
+def team_mapping(matches):
+    """Nombre Polymarket -> canónico por votos de partidos vinculados."""
+    import pandas as pd
+
+    votes = pd.concat([matches[["league", "pm_home", "home"]].set_axis(["league", "pm", "team"], axis=1),
+                       matches[["league", "pm_away", "away"]].set_axis(["league", "pm", "team"], axis=1)])
+    return votes.value_counts().reset_index().drop_duplicates(["league", "pm"]).set_index(["league", "pm"]).team
+
+
 if __name__ == "__main__":
+    import argparse
     import logging
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("modo", nargs="?", choices=["open"])
+    if parser.parse_args().modo == "open":
+        summary = download_open()
+        print(summary)
+        raise SystemExit(any(n is None for n in summary.values()))
     print(download())
     print(len(build()), "partidos emparejados")

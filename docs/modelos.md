@@ -354,3 +354,16 @@ Lectura:
   Encaja con la sección 6: el once titular explica el 10 % del movimiento de la cuota hasta el cierre.
 - Limitaciones: el precio histórico es el de la API (punto medio o última operación), no la horquilla
   real ni la profundidad del libro; con poca liquidez el coste real sería mayor que 0,01.
+
+## 13. Simulación de temporada
+
+`python -m futdata.models.simulate` genera `data/processed/season_sim.json` con 10.000 simulaciones
+por liga y semilla fija. Parte de los puntos y goles acumulados en los partidos jugados. El calendario
+pendiente se infiere por doble vuelta y se muestrea el marcador de cada partido de la distribución
+0–10 de Dixon-Coles, con los parámetros elegidos en validación y el ajuste de la liga hasta la fecha.
+
+Cada simulación ordena por puntos, diferencia de goles y goles a favor. Si los tres criterios
+coinciden, desempata por sorteo. La API `GET /api/leagues/<league>/projection` devuelve los puntos
+finales esperados, los percentiles 10 y 90 y la probabilidad de cada puesto. Las zonas son campeón,
+Champions (los cuatro primeros, tres en Francia), descenso directo (los tres últimos, dos en
+Alemania y Francia) y promoción de descenso (16.º en Alemania y Francia).

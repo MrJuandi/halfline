@@ -375,6 +375,8 @@ def run() -> dict:
     for name, p in preds.items():
         for c in p.columns:
             out[f"{name}|{c}"] = p[c]
+    for c in ("lam_home", "lam_away"):
+        out[f"Dixon-Coles xG/goles|{c}"] = lam_dc[c]
     out[pred_mask].to_parquet(PROCESSED / "model_predictions.parquet", index=False)
     result = {"elegidos": chosen, "tablas": {k: v.to_dict("records") for k, v in tables.items()},
               "apuestas_test": bets, "once_titular_2025": xi_table.to_dict("records"),

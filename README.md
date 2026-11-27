@@ -17,7 +17,7 @@
 
 ---
 
-Halfline calcula antes de cada partido la probabilidad de victoria local, empate y victoria visitante. Quita el margen de las cuotas para sacar la probabilidad implícita del mercado y la compara con modelos propios: Elo ajustado por xG, Dixon-Coles y metamodelos. Todo se evalúa fuera de muestra.
+Halfline calcula antes de cada partido la probabilidad de victoria local, empate y victoria visitante. Quita el margen de las cuotas para sacar la probabilidad implícita del mercado y la compara con modelos propios como Elo + plantilla y Dixon-Coles. Todo se evalúa fuera de muestra.
 
 ## Funcionalidades
 
@@ -30,14 +30,15 @@ Halfline calcula antes de cada partido la probabilidad de victoria local, empate
 
 ## Resultados
 
-Test fuera de muestra: temporadas 2025/26 y 2026/27, 2.049 partidos. Menos es mejor.
+Test fuera de muestra en 2.300 partidos de 2025/26 y 2026/27. Cuanto menor es el log-loss, mejor.
 
 | Modelo | Log-loss |
 |---|---|
-| Mercado de cierre (sin margen) | 0,975 |
-| Mercado pre-cierre (sin margen) | 0,976 |
-| Elo ajustado por xG | 0,993 |
-| Frecuencias históricas | 1,071 |
+| Mercado pre-cierre (sin margen) | 0,9705 |
+| Mercado de cierre (sin margen) | 0,9694 |
+| Elo + plantilla | 0,9856 |
+| Elo ajustado | 0,9871 |
+| Frecuencias históricas | 1,0692 |
 
 El detalle está en [`docs/modelos.md`](docs/modelos.md) y [`docs/sesgos_mercado.md`](docs/sesgos_mercado.md).
 
@@ -72,9 +73,11 @@ Datos (no se versionan):
 
 ```bash
 python -m futdata download          # fuentes crudas: football_data, espn, understat, transfermarkt, pitchapi
-python -m futdata.polymarket        # precios de Polymarket
+python -m futdata.polymarket        # histórico de precios de Polymarket
+python -m futdata.polymarket open   # mercados abiertos de la jornada
 python -m futdata.features          # tabla de variables
 python -m futdata.models.evaluate   # entrenamiento y evaluación
+python -m futdata.models.simulate   # proyección de temporada
 ```
 
 PitchAPI necesita una clave en `.env`:
@@ -100,10 +103,12 @@ python -m pytest
 | Endpoint | Descripción |
 |---|---|
 | `GET /api/meta` | Cobertura y fecha de los datos |
-| `GET /api/upcoming?days=` | Próximos partidos con probabilidades |
+| `GET /api/upcoming?days=` | Próximos partidos con probabilidades, marcadores y fuente de mercado |
 | `GET /api/matches?league=&season=&team=&limit=` | Partidos jugados |
-| `GET /api/matches/<match_id>` | Ficha completa de un partido |
+| `GET /api/matches/<match_id>` | Ficha del partido con marcadores previstos |
 | `GET /api/leagues/<league>/table?season=` | Clasificación con xG y xPts |
+| `GET /api/leagues/<league>/projection` | Proyección de la clasificación y probabilidades por zona |
+| `GET /api/model/explain` | Parámetros, curva de probabilidad, ratings y ejemplo de Elo + plantilla |
 | `GET /api/teams/<league>/<team>?season=` | Página de equipo |
 | `GET /api/teams` | Equipos disponibles |
 
