@@ -13,7 +13,7 @@ const SIDES = [
   { key: 'draw', label: 'Empate', color: 'var(--draw)' },
   { key: 'away', label: 'Visitante', color: 'var(--away)' },
 ] as const
-const loadFixture = () => import('../lib/fixtures/model').then((m) => m.modelExplainFixture)
+const loadFixture = import.meta.env.DEV ? () => import('../lib/fixtures/model').then((m) => m.modelExplainFixture) : undefined
 
 function Step({ number, title, aside, children }: { number: number; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -188,8 +188,19 @@ function ProbabilityCurve({ points, initial }: { points: Explain['curve']; initi
   )
 }
 
+function ExampleTeam({ team, rating, away }: { team: string; rating: number; away?: boolean }) {
+  return (
+    <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${away ? "flex-row-reverse text-right" : ""}`}>
+      <TeamBadge team={team} size={30} />
+      <div className="min-w-0">
+        <div className="text-label font-medium">{teamName(team)}</div>
+        <div className="num text-caption text-muted">{int(rating)}</div>
+      </div>
+    </div>
+  )
+}
+
 function Comparison({ example }: { example: NonNullable<Explain['example']> }) {
-  const teams = [{ team: example.home, rating: example.rating_home }, { team: example.away, rating: example.rating_away }]
   const market = example.market
   const bar = (label: string, probs: Probs, muted = false) => (
     <div>
@@ -203,13 +214,9 @@ function Comparison({ example }: { example: NonNullable<Explain['example']> }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-        {teams.slice(0, 1).map(({ team, rating }) => (
-          <div key={team} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><TeamBadge team={team} size={30} /><div className="min-w-0"><div className="text-label font-medium">{teamName(team)}</div><div className="num text-caption text-muted">{int(rating)}</div></div></div>
-        ))}
+        <ExampleTeam team={example.home} rating={example.rating_home} />
         <Badge>r <span className="num">{signed(example.r, 0)}</span></Badge>
-        {teams.slice(1).map(({ team, rating }) => (
-          <div key={team} className="flex min-w-0 flex-row-reverse flex-wrap items-center gap-x-2 gap-y-1 text-right"><TeamBadge team={team} size={30} /><div className="min-w-0"><div className="text-label font-medium">{teamName(team)}</div><div className="num text-caption text-muted">{int(rating)}</div></div></div>
-        ))}
+        <ExampleTeam team={example.away} rating={example.rating_away} away />
       </div>
       <div className="flex items-baseline justify-between text-caption text-muted">
         <span>{day(example.kickoff)}</span>
@@ -219,7 +226,8 @@ function Comparison({ example }: { example: NonNullable<Explain['example']> }) {
       {market ? (
         <>
           {bar('Mercado', market, true)}
-          <dl className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-caption text-muted" aria-label="Discrepancia por resultado">
+          <h3 className="border-t border-line pt-3 text-caption font-medium text-fg">Discrepancia</h3>
+          <dl className="grid grid-cols-3 gap-2 text-caption text-muted" aria-label="Discrepancia por resultado">
             {SIDES.map((s) => <div key={s.key}><dt>{s.label}</dt><dd className="num mt-0.5 font-medium text-fg">{pp(example.model[s.key] - market[s.key], 1)}</dd></div>)}
           </dl>
         </>

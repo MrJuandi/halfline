@@ -32,7 +32,7 @@ function Ranking({ e }: { e: ModelEval }) {
         const market = isMarket(r.model)
         return (
           <li key={r.model} className={cx('grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_48px] items-center gap-2 sm:grid-cols-[minmax(0,190px)_minmax(0,1fr)_56px] sm:gap-4 rounded-[8px] px-2 py-1.5', shown && 'bg-surface-2')}>
-             <span title={r.model} className={cx('truncate text-label', market || shown ? 'font-medium text-fg' : 'text-muted')}>
+            <span title={r.model} className={cx('truncate text-label', market || shown ? 'font-medium text-fg' : 'text-muted')}>
               {r.model}
             </span>
             <span className="relative h-5">
@@ -100,10 +100,13 @@ function Precision() {
   const frequencies = e.ranking.find((r) => r.model === "Frecuencias")
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-3 gap-3">
-        <Stat label="Log-loss modelo" value={num(total.model.logloss, 3)} sub={e.model} tone="accent" />
-        <Stat label="Log-loss mercado" value={num(total.market.logloss, 3)} sub={e.market} />
+      <div>
+        <h2 className="mb-1 text-label font-semibold">Log-loss</h2>
+        <div className="grid grid-cols-3 gap-3">
+        <Stat label="Modelo" value={num(total.model.logloss, 3)} sub={e.model} tone="accent" />
+        <Stat label="Mercado" value={num(total.market.logloss, 3)} sub={e.market} />
         <Stat label="Diferencia" value={signed(gap, 3)} sub={interval && `IC 95 % [${signed(interval[0], 3)}, ${signed(interval[1], 3)}]`} />
+        </div>
       </div>
       <Panel>
         <PanelHeader title="Métricas de prueba" sub={`${int(total.n)} partidos · ${e.seasons.map(seasonLabel).join(", ")}`} />
@@ -127,60 +130,64 @@ function Precision() {
         </table>
       </Panel>
 
-            <Panel>
-              <PanelHeader title="Ranking de modelos" sub="Log-loss · IC 95 % vs. mercado" />
-              <Ranking e={e} />
-              {frequencies && <div className="flex justify-between border-t border-line px-5 py-2 text-label text-muted"><span>Frecuencias</span><span className="num">{num(frequencies.logloss, 3)}</span></div>}
-            </Panel>
+      <Panel>
+        <PanelHeader title="Ranking de modelos" sub="Log-loss · IC 95 % vs. mercado" />
+        <Ranking e={e} />
+        {frequencies && (
+          <div className="flex justify-between border-t border-line px-5 py-2 text-label text-muted">
+            <span>Frecuencias</span><span className="num">{num(frequencies.logloss, 3)}</span>
+          </div>
+        )}
+      </Panel>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <Panel>
-              <PanelHeader
-                title="Calibración"
-                aside={<Legend items={[{ label: e.model, color: 'var(--accent)' }, { label: 'Mercado', color: 'var(--text-muted)', dashed: true }]} />}
-              />
-              <div className="px-5 pb-5">
-                {e.calibration.model.length || e.calibration.market.length ? <Calibration model={e.calibration.model} market={e.calibration.market} height={360} /> : <div className="text-label text-muted">Sin datos de calibración</div>}
-              </div>
-            </Panel>
-            <Panel className="min-w-0">
-              <PanelHeader title="Por liga" sub="Log-loss" />
-              <div className="overflow-x-auto" role="region" aria-label="Precisión por liga" tabIndex={0}>
-              <table className="w-full min-w-[510px] text-label">
-                <thead className="border-y border-line text-caption text-muted">
-                  <tr>
-                    <th className="px-5 py-2.5 text-left font-normal">Liga</th>
-                    <th className="px-2 py-2.5 text-right font-normal">Partidos</th>
-                    <th className="px-2 py-2.5 text-right font-normal">Modelo</th>
-                    <th className="px-2 py-2.5 text-right font-normal">Mercado</th>
-                    <th className="px-5 py-2.5 text-left font-normal">Diferencia</th>
+        <Panel>
+          <PanelHeader
+            title="Calibración"
+            aside={<Legend items={[{ label: e.model, color: 'var(--accent)' }, { label: 'Mercado', color: 'var(--text-muted)', dashed: true }]} />}
+          />
+          <div className="px-5 pb-5">
+            {e.calibration.model.length || e.calibration.market.length ? <Calibration model={e.calibration.model} market={e.calibration.market} height={360} /> : <div className="text-label text-muted">Sin datos de calibración</div>}
+          </div>
+        </Panel>
+        <Panel className="min-w-0">
+          <PanelHeader title="Por liga" sub="Log-loss" />
+          <div className="overflow-x-auto" role="region" aria-label="Precisión por liga" tabIndex={0}>
+          <table className="w-full min-w-[510px] text-label">
+            <thead className="border-y border-line text-caption text-muted">
+              <tr>
+                <th className="px-5 py-2.5 text-left font-normal">Liga</th>
+                <th className="px-2 py-2.5 text-right font-normal">Partidos</th>
+                <th className="px-2 py-2.5 text-right font-normal">Modelo</th>
+                <th className="px-2 py-2.5 text-right font-normal">Mercado</th>
+                <th className="px-5 py-2.5 text-left font-normal">Diferencia</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {e.leagues.map((r) => {
+                const d = r.model.logloss - r.market.logloss
+                const all = r.league === null
+                return (
+                  <tr key={r.league ?? 'all'} className={cx('h-12', all && 'bg-surface-2/60')}>
+                    <td className={cx('px-5', all && 'font-semibold')}>{all ? 'Todas' : LEAGUES[r.league!].name}</td>
+                    <td className="num px-2 text-right text-muted">{int(r.n)}</td>
+                    <td className={cx('num px-2 text-right', d < 0 ? 'font-semibold' : 'text-muted')}>{num(r.model.logloss, 3)}</td>
+                    <td className={cx('num px-2 text-right', d >= 0 ? 'font-semibold' : 'text-muted')}>{num(r.market.logloss, 3)}</td>
+                    <td className="px-5">
+                      <div className="flex items-center gap-2">
+                        <div className="h-1.5 w-28 overflow-hidden rounded-full bg-surface-3">
+                          <motion.div className="h-full rounded-full bg-neg/80" initial={{ width: 0 }} animate={{ width: `${Math.min(1, Math.abs(d) / 0.03) * 100}%` }} transition={{ duration: 0.7, ease }} />
+                        </div>
+                        <span className="num text-caption text-muted">{d >= 0 ? '+' : '−'}{num(Math.abs(d), 3)}</span>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {e.leagues.map((r) => {
-                    const d = r.model.logloss - r.market.logloss
-                    const all = r.league === null
-                    return (
-                      <tr key={r.league ?? 'all'} className={cx('h-12', all && 'bg-surface-2/60')}>
-                        <td className={cx('px-5', all && 'font-semibold')}>{all ? 'Todas' : LEAGUES[r.league!].name}</td>
-                        <td className="num px-2 text-right text-muted">{int(r.n)}</td>
-                        <td className={cx('num px-2 text-right', d < 0 ? 'font-semibold' : 'text-muted')}>{num(r.model.logloss, 3)}</td>
-                        <td className={cx('num px-2 text-right', d >= 0 ? 'font-semibold' : 'text-muted')}>{num(r.market.logloss, 3)}</td>
-                        <td className="px-5">
-                          <div className="flex items-center gap-2">
-                            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-surface-3">
-                              <motion.div className="h-full rounded-full bg-neg/80" initial={{ width: 0 }} animate={{ width: `${Math.min(1, Math.abs(d) / 0.03) * 100}%` }} transition={{ duration: 0.7, ease }} />
-                            </div>
-                            <span className="num text-caption text-muted">{d >= 0 ? '+' : '−'}{num(Math.abs(d), 3)}</span>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-              </div>
-            </Panel>
+                )
+              })}
+            </tbody>
+          </table>
+          </div>
+        </Panel>
       </div>
       {e.bets.length > 0 && <Bets e={e} />}
     </div>
@@ -200,13 +207,15 @@ export default function Model() {
     <>
       <PageHeader title="Modelo" />
       <div className="mb-6">
-        <Tabs id="model" tabs={TABS} value={tab} onChange={(value) => setParams((previous) => {
+        <Tabs id="model" panelId="model-panel" tabs={TABS} value={tab} onChange={(value) => setParams((previous) => {
           const next = new URLSearchParams(previous)
           next.set("tab", value)
           return next
         })} />
       </div>
-      {tab === "precision" ? <Precision /> : <ModelMethod />}
+      <div id="model-panel" role="tabpanel" aria-labelledby={`model-tab-${tab}`}>
+        {tab === "precision" ? <Precision /> : <ModelMethod />}
+      </div>
     </>
   )
 }

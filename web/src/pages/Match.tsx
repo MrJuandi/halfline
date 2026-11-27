@@ -23,7 +23,7 @@ import { api, useApiWithFixture, type MatchDetail, type Probs, type Side, teamNa
 import { exampleModel } from '../lib/example'
 import { date, day, LEAGUES, num, pct, pp, seasonLabel, time } from '../lib/format'
 
-const loadMatchFixture = () => import("../lib/fixtures/match").then((m) => m.getMatchFixture())
+const loadMatchFixture = import.meta.env.DEV ? () => import("../lib/fixtures/match").then((m) => m.getMatchFixture()) : undefined
 
 type Tab = "probabilidad" | 'resumen' | 'tiros' | 'momentum' | 'alineaciones' | 'calor'
 
@@ -36,12 +36,12 @@ function Scoreboard({ d }: { d: MatchDetail }) {
       .filter((e) => e.type === 'goal' && e.side === side)
       .map((e) => `${e.player ?? ''} ${e.minute}${e.added ? `+${e.added}` : ''}′${e.penalty ? ' (p)' : ''}${e.own_goal ? ' (p.p.)' : ''}`)
   const out: keyof Probs = m.home_goals > m.away_goals ? 'home' : m.home_goals < m.away_goals ? 'away' : 'draw'
-  const outLabel = out === 'home' ? `victoria del ${tn(m.home)}` : out === 'away' ? `victoria del ${tn(m.away)}` : 'el empate'
+  const outLabel = out === "draw" ? "Empate" : tn(m[out])
   const market = d.pre_match.market.pre
   const model = d.pre_match.model
   const hx = m.home_xg ?? 0
   const ax = m.away_xg ?? 0
-  const Team = ({ side }: { side: Side }) => {
+  const renderTeam = (side: Side) => {
     const name = side === 'home' ? m.home : m.away
     return (
       <div className={cx('flex min-w-0 flex-1 flex-col gap-3', side === 'home' ? 'items-end text-right' : 'items-start')}>
@@ -70,7 +70,7 @@ function Scoreboard({ d }: { d: MatchDetail }) {
           <span>Final</span>
         </div>
         <div className="flex items-start gap-4 md:gap-12">
-          <Team side="home" />
+          {renderTeam("home")}
           <div className="flex flex-col items-center pt-3">
             <span className="mask-line">
               <motion.span
@@ -85,7 +85,7 @@ function Scoreboard({ d }: { d: MatchDetail }) {
               </motion.span>
             </span>
           </div>
-          <Team side="away" />
+          {renderTeam("away")}
         </div>
         {m.home_xg !== null && (
           <div className="mx-auto mt-8 max-w-[560px]">
@@ -100,16 +100,12 @@ function Scoreboard({ d }: { d: MatchDetail }) {
             </div>
           </div>
         )}
-        {market && (
-          <p className="mx-auto mt-6 max-w-[620px] text-center text-[15px] leading-6 text-muted">
-            Antes del partido, el mercado daba un <span className="num font-semibold text-fg">{pct(market[out])}</span> a {outLabel}
-            {model && (
-              <>
-                {' '}y el modelo, un <span className="num font-semibold text-fg">{pct(model.probs[out])}</span>
-              </>
-            )}
-            .
-          </p>
+        {(market || model) && (
+          <div className="mx-auto mt-5 flex flex-wrap justify-center gap-2">
+            <Badge>Prepartido · {outLabel}</Badge>
+            {model && <Badge tone="accent">Modelo <span className="num">{pct(model.probs[out])}</span></Badge>}
+            {market && <Badge>Mercado <span className="num">{pct(market[out])}</span></Badge>}
+          </div>
         )}
       </div>
     </div>
@@ -120,16 +116,16 @@ function Scoreboard({ d }: { d: MatchDetail }) {
 
 /** Dot plot: modelo (punto) frente a mercado (aro) por resultado. */
 function ModelVsMarket({ model, market, example, name }: { model: Probs; market: Probs | null; example: boolean; name?: string }) {
-  const rows: { k: keyof Probs; label: string; color: string }[] = [
-    { k: 'home', label: 'Local', color: 'var(--home)' },
-    { k: 'draw', label: 'Empate', color: 'var(--draw)' },
-    { k: 'away', label: 'Visitante', color: 'var(--away)' },
+  const rows: { k: keyof Probs; label: string }[] = [
+    { k: 'home', label: 'Local' },
+    { k: 'draw', label: 'Empate' },
+    { k: 'away', label: 'Visitante' },
   ]
   return (
     <Panel>
       <PanelHeader
         title="Antes del partido"
-        sub="Modelo frente a cuotas medias pre-cierre sin margen"
+        sub="Cuotas sin margen"
         aside={example ? <Badge tone="warn">Modelo de ejemplo</Badge> : <Badge tone="accent">{name} · fuera de muestra</Badge>}
       />
       <div className="space-y-5 p-4">
@@ -164,7 +160,7 @@ function ModelVsMarket({ model, market, example, name }: { model: Probs; market:
                     <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
                     <motion.div
                       className="absolute top-1/2 h-[2px] -translate-y-1/2 rounded-full"
-                      style={{ background: r.color, opacity: 0.45 }}
+                      style={{ background: "var(--accent)", opacity: 0.45 }}
                       initial={{ left: `${b * 100}%`, width: 0 }}
                       animate={{ left: `${lo * 100}%`, width: `${(hi - lo) * 100}%` }}
                       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
@@ -172,7 +168,7 @@ function ModelVsMarket({ model, market, example, name }: { model: Probs; market:
                     <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-surface-1" style={{ left: `${b * 100}%`, borderColor: 'var(--text-subtle)' }} />
                     <motion.div
                       className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                      style={{ background: r.color }}
+                      style={{ background: "var(--accent)" }}
                       initial={{ left: `${b * 100}%` }}
                       animate={{ left: `${a * 100}%` }}
                       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
@@ -184,10 +180,10 @@ function ModelVsMarket({ model, market, example, name }: { model: Probs; market:
                 </div>
               )
             })}
-            <p className="flex items-center gap-4 pt-1 text-caption text-subtle">
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-muted" /> Modelo</span>
+            <div className="flex items-center gap-4 pt-1 text-caption text-muted">
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent" /> Modelo</span>
               <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-subtle" /> Mercado</span>
-            </p>
+            </div>
           </div>
         )}
       </div>
@@ -205,7 +201,7 @@ function PreMatchForm({ d }: { d: MatchDetail }) {
   ]
   return (
     <Panel>
-      <PanelHeader title="Forma previa" sub="Calculada solo con partidos anteriores" />
+      <PanelHeader title="Forma previa" />
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-4">
         <span className="truncate text-label font-medium">{tn(d.match.home)}</span>
         <span />
@@ -301,7 +297,7 @@ function Advanced({ d }: { d: MatchDetail }) {
   ]
   return (
     <Panel>
-      <PanelHeader title="Analítica avanzada" sub="Valor de posesión, presión y progresión" />
+      <PanelHeader title="Analítica avanzada" />
       <table className="w-full text-label">
         <tbody className="divide-y divide-line">
           {rows.map((r) => (
@@ -502,7 +498,7 @@ export default function Match() {
   )
   if (error) return <ErrorState message="No se pudo cargar el partido." />
   if (loading) return <MatchSkeleton probability={requestedTab === "probabilidad"} />
-  if (!d) return <ErrorState message="Partido no disponible." />
+  if (!d) return <Panel className="p-6 text-label text-muted">Partido no disponible</Panel>
   const hasProbability = !!d.scorelines
   const tabs: { value: Tab; label: string; available: boolean }[] = [
     { value: "resumen", label: "Resumen", available: true },
@@ -530,54 +526,57 @@ export default function Match() {
       <div className="mb-6">
         <Tabs
           id="match"
+          panelId="match-panel"
           value={tab}
           onChange={setTab}
           tabs={availableTabs}
         />
       </div>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={tab}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, transition: { duration: 0.08 } }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {missingProbability && <Panel className="p-6 text-label text-muted">Sin datos de probabilidad</Panel>}
-          {tab === "resumen" && !missingProbability && <Summary d={d} />}
-          {tab === "probabilidad" && <MatchProbability d={d} />}
-          {tab === 'tiros' && <Shots d={d} />}
-          {tab === 'momentum' && (
-            <Panel>
-              <PanelHeader title="Momentum" sub={<>Dominio minuto a minuto · arriba <span className="text-home">{tn(d.match.home)}</span>, abajo <span className="text-away">{tn(d.match.away)}</span></>} />
-              <div className="p-4 md:p-6">
-                <Momentum points={d.momentum} events={d.events} />
-              </div>
-            </Panel>
-          )}
-          {tab === 'alineaciones' && d.lineups && (
-            <Panel>
-              <PanelHeader
-                title="Alineaciones iniciales"
-                sub={
-                  <>
-                    <span className="text-home">{tn(d.match.home)}</span> {d.lineups.home.formation}
-                    {d.lineups.home.coach && <> ({d.lineups.home.coach})</>} · <span className="text-away">{tn(d.match.away)}</span> {d.lineups.away.formation}
-                    {d.lineups.away.coach && <> ({d.lineups.away.coach})</>}
-                  </>
-                }
-              />
-              <div className="p-4 md:p-6">
-                <Lineups home={d.lineups.home} away={d.lineups.away} />
-              </div>
-            </Panel>
-          )}
-          {tab === 'calor' && d.heatmaps && <Heatmaps d={d} />}
-        </motion.div>
-      </AnimatePresence>
-      <p className="mt-6 text-caption text-subtle">
+      <div id="match-panel" role="tabpanel" aria-labelledby={`match-tab-${tab}`}>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {missingProbability && <Panel className="p-6 text-label text-muted">Sin datos de probabilidad</Panel>}
+            {tab === "resumen" && !missingProbability && <Summary d={d} />}
+            {tab === "probabilidad" && <MatchProbability d={d} />}
+            {tab === 'tiros' && <Shots d={d} />}
+            {tab === 'momentum' && (
+              <Panel>
+                <PanelHeader title="Momentum" sub={<><span className="text-home">↑ {tn(d.match.home)}</span> · <span className="text-away">↓ {tn(d.match.away)}</span></>} />
+                <div className="p-4 md:p-6">
+                  <Momentum points={d.momentum} events={d.events} />
+                </div>
+              </Panel>
+            )}
+            {tab === 'alineaciones' && d.lineups && (
+              <Panel>
+                <PanelHeader
+                  title="Alineaciones iniciales"
+                  sub={
+                    <>
+                      <span className="text-home">{tn(d.match.home)}</span> {d.lineups.home.formation}
+                      {d.lineups.home.coach && <> ({d.lineups.home.coach})</>} · <span className="text-away">{tn(d.match.away)}</span> {d.lineups.away.formation}
+                      {d.lineups.away.coach && <> ({d.lineups.away.coach})</>}
+                    </>
+                  }
+                />
+                <div className="p-4 md:p-6">
+                  <Lineups home={d.lineups.home} away={d.lineups.away} />
+                </div>
+              </Panel>
+            )}
+            {tab === 'calor' && d.heatmaps && <Heatmaps d={d} />}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <footer className="mt-6 text-caption text-subtle">
         Fuentes: PitchAPI (tiros, xG, momentum, alineaciones, mapas de calor) · Football-Data (cuotas) · {day(d.match.kickoff)}
-      </p>
+      </footer>
     </>
   )
 }

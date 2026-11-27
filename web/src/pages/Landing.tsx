@@ -505,7 +505,7 @@ function Footer() {
       <div className={cx(WRAP, 'grid gap-2 text-[16px] md:grid-cols-[1fr_auto_1fr] md:items-baseline md:gap-6')}>
         <span className="text-muted">Halfline · Probabilidades 1X2 frente al mercado</span>
         <nav className="flex flex-wrap gap-6">
-          <Link to="/hoy" className="hover:text-accent">Hoy</Link>
+          <Link to="/hoy" className="hover:text-accent">Jornada</Link>
           <Link to="/modelo" className="hover:text-accent">Modelo</Link>
           <Link to="/datos" className="hover:text-accent">Datos</Link>
         </nav>

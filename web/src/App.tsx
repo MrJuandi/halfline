@@ -1,9 +1,11 @@
 import { lazy, Suspense } from 'react'
-import { motion } from 'motion/react'
+import { LazyMotion, MotionConfig, m } from 'motion/react'
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell, useCrumbs } from './components/shell'
 import { ErrorState, Skeleton } from './components/ui'
 import { api, useApi, type Meta } from './lib/api'
+const loadMotion = () => import("./lib/motion-features").then((module) => module.default)
+
 const Today = lazy(() => import("./pages/Today"))
 
 const Matches = lazy(() => import('./pages/Matches'))
@@ -33,9 +35,9 @@ function MetaGate({ children }: { children: React.ReactNode }) {
 function PageFade({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation()
   return (
-    <motion.div key={pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
+    <m.div key={pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
       {children}
-    </motion.div>
+    </m.div>
   )
 }
 
@@ -56,30 +58,34 @@ function AppLayout() {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <MetaGate>
-              <Suspense fallback={null}>
-                <Landing />
-              </Suspense>
-            </MetaGate>
-          }
-        />
-        <Route element={<AppLayout />}>
-          <Route path="/hoy" element={<Today />} />
-          <Route path="/partidos" element={<Matches />} />
-          <Route path="/partidos/:id" element={<Match />} />
-          <Route path="/ligas/:league" element={<League />} />
-          <Route path="/equipos/:league/:team" element={<Team />} />
-          <Route path="/estilos" element={<StylesPage />} />
-          <Route path="/jugadores" element={<Players />} />
-          <Route path="/modelo" element={<Model />} />
-          <Route path="/datos" element={<Data />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
+      <MotionConfig reducedMotion="user">
+        <LazyMotion features={loadMotion}>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <MetaGate>
+                  <Suspense fallback={null}>
+                    <Landing />
+                  </Suspense>
+                </MetaGate>
+              }
+            />
+            <Route element={<AppLayout />}>
+              <Route path="/hoy" element={<Today />} />
+              <Route path="/partidos" element={<Matches />} />
+              <Route path="/partidos/:id" element={<Match />} />
+              <Route path="/ligas/:league" element={<League />} />
+              <Route path="/equipos/:league/:team" element={<Team />} />
+              <Route path="/estilos" element={<StylesPage />} />
+              <Route path="/jugadores" element={<Players />} />
+              <Route path="/modelo" element={<Model />} />
+              <Route path="/datos" element={<Data />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </LazyMotion>
+      </MotionConfig>
     </BrowserRouter>
   )
 }

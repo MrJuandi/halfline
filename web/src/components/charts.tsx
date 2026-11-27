@@ -221,7 +221,17 @@ export function Scatter({
                 transition={{ duration: 0.3, delay: hover ? 0 : i * 0.012 }}
                 onMouseEnter={() => setHover(p.id)}
                 onMouseLeave={() => setHover(null)}
+                role={onSelect ? "button" : undefined}
+                tabIndex={onSelect ? 0 : undefined}
+                aria-label={onSelect ? p.label : undefined}
+                onFocus={() => setHover(p.id)}
+                onBlur={() => setHover(null)}
                 onClick={() => onSelect?.(p.id)}
+                onKeyDown={(event) => {
+                  if (!onSelect || (event.key !== "Enter" && event.key !== " ")) return
+                  event.preventDefault()
+                  onSelect(p.id)
+                }}
                 className={onSelect ? 'cursor-pointer' : undefined}
               >
                 {p.image ? (

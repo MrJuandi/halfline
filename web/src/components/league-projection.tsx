@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { api, teamName, useApiWithFixture, type LeagueCode, type Projection } from '../lib/api'
 import { int, num, pct, seasonLabel } from '../lib/format'
@@ -43,7 +43,7 @@ function ProjectionTable({ data, league }: { data: Projection; league: LeagueCod
   return (
     <Panel>
       <PanelHeader title="Puntos finales" sub={`Temporada ${seasonLabel(data.season)}`} />
-      <div className="overflow-x-auto" role="region" aria-label="Tabla de proyección" tabIndex={0}>
+      <div className="relative overflow-x-auto" role="region" aria-label="Tabla de proyección" tabIndex={0}>
         <table className="w-full min-w-[615px] text-label">
           <thead className="border-y border-line text-caption text-muted">
             <tr>
@@ -88,7 +88,7 @@ function Positions({ data }: { data: Projection }) {
           {data.zones.map((z) => <li key={z.key} className="whitespace-nowrap"><span className="num font-medium text-fg">{z.from}{z.to !== z.from && `–${z.to}`}</span> {z.label}</li>)}
         </ul>
       } />
-      <div className="overflow-x-auto px-3 pb-3" role="region" aria-label="Mapa de puestos" tabIndex={0}>
+      <div className="relative overflow-x-auto px-3 pb-3" role="region" aria-label="Mapa de puestos" tabIndex={0}>
         <table className="num w-full border-separate border-spacing-0.5 text-caption" style={{ minWidth: 142 + count * 36 }}>
           <thead>
             <tr>
@@ -121,7 +121,9 @@ function Positions({ data }: { data: Projection }) {
 }
 
 export function LeagueProjection({ league }: { league: LeagueCode }) {
-  const load = useCallback(() => import('../lib/fixtures/projection').then((m) => m.getProjectionFixture(league)), [league])
+  const load = useMemo(() => import.meta.env.DEV
+    ? () => import("../lib/fixtures/projection").then((m) => m.getProjectionFixture(league))
+    : undefined, [league])
   const { data, error, isFixture, loading } = useApiWithFixture(api.projection(league), load)
   if (error) return <ErrorState message="No se pudo cargar la proyección." />
   if (loading) return <div className="space-y-6"><Skeleton className="h-20" /><Skeleton className="h-[680px]" /><Skeleton className="h-[620px]" /></div>
@@ -132,8 +134,8 @@ export function LeagueProjection({ league }: { league: LeagueCode }) {
     <div className="min-w-0 space-y-6">
       {isFixture && <Badge tone="warn">ejemplo</Badge>}
       <div className="grid grid-cols-3 gap-3">
-        <Stat label="Jornadas jugadas" value={int(data.played)} />
-        <Stat label="Partidos restantes" value={int(data.remaining)} />
+        <Stat label="Jornadas" value={int(data.played)} sub="Jugadas" />
+        <Stat label="Partidos" value={int(data.remaining)} sub="Restantes" />
         <Stat label="Simulaciones" value={int(10000)} />
       </div>
       <ProjectionTable data={ordered} league={league} />

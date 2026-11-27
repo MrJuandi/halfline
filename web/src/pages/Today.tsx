@@ -16,7 +16,7 @@ const chipLabel = (iso: string) => {
   return d.charAt(0).toUpperCase() + d.slice(1)
 }
 const modelOf = (m: Upcoming) => m.model
-const loadUpcoming = () => import("../lib/fixtures/match").then((m) => m.getUpcomingFixture())
+const loadUpcoming = import.meta.env.DEV ? () => import("../lib/fixtures/match").then((m) => m.getUpcomingFixture()) : undefined
 
 /* ---------------------------------------------------------------- partido destacado */
 
@@ -167,8 +167,8 @@ function UpcomingRow({ m }: { m: Upcoming }) {
         </div>
         <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 text-caption text-muted @[630px]:col-span-1 @[630px]:flex-col">
           <span>Discrepancia</span>
-          <span className={cx('num', edge && Math.abs(edge.delta) >= 0.05 && 'font-semibold text-accent')}>
-            {edge ? `${pp(edge.delta)} · ${SIDE_LABEL[edge.side]}` : '—'}
+          <span className={cx('num', edge && Math.abs(edge.delta) + Number.EPSILON >= 0.05 && 'font-semibold text-accent')}>
+            {edge ? `${pp(edge.delta, 1)} · ${SIDE_LABEL[edge.side]}` : '—'}
           </span>
         </div>
         <ChevronDown size={16} aria-hidden className={cx('hidden text-muted motion-safe:transition-transform @[630px]:block', open && 'rotate-180')} />
@@ -372,6 +372,7 @@ function RecentResults({ matches }: { matches: MatchSummary[] }) {
 /* ---------------------------------------------------------------- página */
 
 export default function Today() {
+  const now = useNow()
   const { data: meta } = useApi<Meta>(api.meta)
   const season = meta?.leagues[0]?.seasons.at(-1)
   const { data: recent, error: recentError } = useApi<MatchSummary[]>(season ? api.matches({ season, limit: 60 }) : null)
@@ -389,7 +390,7 @@ export default function Today() {
       <PageHeader
         title="Jornada"
         actions={isFixture && <Badge tone="warn">ejemplo</Badge>}
-        sub={longDay(new Date().toISOString())}
+        sub={longDay(new Date(now).toISOString())}
       />
       {error && <ErrorState message="No se pudo cargar el calendario." />}
       <Stagger className="flex flex-col gap-6">
