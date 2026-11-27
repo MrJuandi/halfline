@@ -1,12 +1,12 @@
-import { ArrowUpRight } from 'lucide-react'
-import { motion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { ArrowUpRight, ChevronDown } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCrumbs, PageHeader } from '../components/shell'
-import { Badge, cx, Delta, ErrorState, Panel, PanelHeader, ProbBar, Segmented, Skeleton, Stagger, StaggerItem, TeamBadge } from '../components/ui'
-import { api, prefetch, useApi, type MatchSummary, type Meta, type Upcoming, teamName as tn } from '../lib/api'
-import { biggestEdge, exampleModel } from '../lib/example'
-import { date, day, dayKey, LEAGUE_ORDER, LEAGUES, longDay, num, pct, relativeDays, time } from '../lib/format'
+import { Badge, cx, ErrorState, Panel, PanelHeader, ProbBar, Segmented, Skeleton, Stagger, StaggerItem, TeamBadge } from '../components/ui'
+import { api, prefetch, useApi, useApiWithFixture, type MatchSummary, type Meta, type Upcoming, teamName as tn } from '../lib/api'
+import { biggestEdge } from '../lib/example'
+import { day, dayKey, LEAGUE_ORDER, LEAGUES, longDay, num, pct, pp, relativeDays, time } from '../lib/format'
 
 const SIDE_LABEL = { home: 'local', draw: 'empate', away: 'visitante' } as const
 const chipLabel = (iso: string) => {
@@ -15,7 +15,8 @@ const chipLabel = (iso: string) => {
   const d = day(iso)
   return d.charAt(0).toUpperCase() + d.slice(1)
 }
-const modelOf = (m: Upcoming) => m.model ?? exampleModel(`${m.home}-${m.away}-${m.kickoff}`, m.market)
+const modelOf = (m: Upcoming) => m.model
+const loadUpcoming = import.meta.env.DEV ? () => import("../lib/fixtures/match").then((m) => m.getUpcomingFixture()) : undefined
 
 /* ---------------------------------------------------------------- partido destacado */
 
@@ -64,7 +65,7 @@ function NextMatch({ m }: { m: Upcoming }) {
           <span className="truncate text-right text-[22px] leading-7 font-semibold tracking-[-0.02em] md:text-[28px] md:leading-8">{tn(m.away)}</span>
         </div>
       </div>
-      <div className="mt-7">
+      {model && <div className="mt-7">
         <ProbBar probs={model} height={12} />
         <div className="mt-3 grid grid-cols-3 gap-3">
           {parts.map((p, i) => (
@@ -74,10 +75,9 @@ function NextMatch({ m }: { m: Upcoming }) {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="mt-5 flex items-center gap-2 text-caption text-muted">
-        {!m.model && <Badge tone="warn">Modelo de ejemplo</Badge>}
-        {m.market ? <span>Mercado: {pct(m.market.home)} · {pct(m.market.draw)} · {pct(m.market.away)}</span> : <span>Las cuotas de la jornada aún no se han publicado.</span>}
+        {m.market ? <span>Mercado: {pct(m.market.home)} · {pct(m.market.draw)} · {pct(m.market.away)}</span> : <span>Sin cuotas</span>}
       </div>
     </Panel>
   )
@@ -114,58 +114,99 @@ function Ahead({ data }: { data: Upcoming[] }) {
 
 /* ---------------------------------------------------------------- calendario */
 
-function UpcomingRow({ m, showMarket }: { m: Upcoming; showMarket: boolean }) {
+function UpcomingRow({ m }: { m: Upcoming }) {
+  const [open, setOpen] = useState(false)
+  const reduce = useReducedMotion()
   const model = modelOf(m)
-  const edge = m.market ? biggestEdge(model, m.market) : null
+  const edge = model && m.market ? biggestEdge(model, m.market) : null
+  const detailId = useId()
   return (
-    <div
-      className={cx(
-        'grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-5 py-3 transition-colors hover:bg-surface-2/60',
-        showMarket
-          ? 'md:grid-cols-[56px_minmax(0,1fr)_minmax(150px,200px)_minmax(150px,200px)_80px]'
-          : 'md:grid-cols-[56px_minmax(0,1fr)_minmax(220px,300px)]',
-      )}
-    >
-      <span className="flex flex-col">
-        <span className="num text-[15px] font-semibold">{time(m.kickoff)}</span>
-        <span className="text-caption text-muted">{LEAGUES[m.league].short}</span>
-      </span>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        {[m.home, m.away].map((t) => (
-          <span key={t} className="flex items-center gap-2.5 truncate text-[14px]">
-            <TeamBadge team={t} size={20} />
-            <span className="truncate">{tn(t)}</span>
-          </span>
-        ))}
-      </div>
-      <div className="col-span-2 flex flex-col gap-1.5 md:col-span-1">
-        <div className="flex items-baseline justify-between text-caption text-muted">
-          <span>Modelo{!m.model && <span className="text-away"> · ejemplo</span>}</span>
-          <span className="num">{pct(model.home)} · {pct(model.draw)} · {pct(model.away)}</span>
+    <div>
+      <div className="relative grid grid-cols-2 items-center gap-x-4 gap-y-3 px-4 py-3 hover:bg-surface-2/60 @[630px]:grid-cols-[48px_minmax(0,1fr)_minmax(110px,1fr)_minmax(110px,1fr)_86px_16px]">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? detailId : undefined}
+          aria-label={`Ver detalle: ${tn(m.home)} – ${tn(m.away)}`}
+          onClick={() => setOpen(!open)}
+          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-offset-[-2px]"
+        />
+        <span className="col-span-2 flex items-center gap-2 @[630px]:col-span-1 @[630px]:flex-col @[630px]:items-start @[630px]:gap-0">
+          <span className="num text-label font-semibold">{time(m.kickoff)}</span>
+          <span className="text-caption text-muted">{LEAGUES[m.league].short}</span>
+          <ChevronDown size={16} aria-hidden className={cx('ml-auto text-muted motion-safe:transition-transform @[630px]:hidden', open && 'rotate-180')} />
+        </span>
+        <div className="col-span-2 grid min-w-0 grid-cols-2 gap-2 @[630px]:col-span-1 @[630px]:grid-cols-1">
+          {[m.home, m.away].map((t) => (
+            <span key={t} className="flex min-w-0 items-center gap-2 text-label">
+              <TeamBadge team={t} size={20} />
+              <span className="truncate">{tn(t)}</span>
+            </span>
+          ))}
         </div>
-        <ProbBar probs={model} />
-      </div>
-      {showMarket && (
-        <div className="hidden flex-col gap-1.5 md:flex">
-          <div className="flex items-baseline justify-between text-caption text-muted">
+        <div className="flex min-w-0 flex-col gap-1.5 text-caption">
+          <span className="text-muted">Modelo</span>
+          {model ? (
+            <>
+              <span className="num">{pct(model.home)} · {pct(model.draw)} · {pct(model.away)}</span>
+              <ProbBar probs={model} />
+            </>
+          ) : <span className="text-muted">—</span>}
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5 text-caption">
+          <div className="flex flex-wrap items-center gap-1.5 text-muted">
             <span>Mercado</span>
-            {m.market && <span className="num">{pct(m.market.home)} · {pct(m.market.draw)} · {pct(m.market.away)}</span>}
+            {m.market_source && <Badge>{m.market_source === 'casas' ? 'Casas' : 'Polymarket'}</Badge>}
           </div>
-          {m.market ? <ProbBar probs={m.market} muted /> : <span className="text-caption text-subtle">Sin cuotas todavía</span>}
+          {m.market ? (
+            <>
+              <span className="num">{pct(m.market.home)} · {pct(m.market.draw)} · {pct(m.market.away)}</span>
+              <ProbBar probs={m.market} muted />
+            </>
+          ) : <span className="text-muted">Sin cuotas</span>}
         </div>
-      )}
-      {showMarket && (
-        <div className="hidden text-right md:block">
-          {edge ? (
-            <div className="flex flex-col items-end">
-              <Delta value={edge.delta} />
-              <span className="text-micro text-subtle">{SIDE_LABEL[edge.side]}</span>
+        <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 text-caption text-muted @[630px]:col-span-1 @[630px]:flex-col">
+          <span>Discrepancia</span>
+          <span className={cx('num', edge && Math.abs(edge.delta) + Number.EPSILON >= 0.05 && 'font-semibold text-accent')}>
+            {edge ? `${pp(edge.delta, 1)} · ${SIDE_LABEL[edge.side]}` : '—'}
+          </span>
+        </div>
+        <ChevronDown size={16} aria-hidden className={cx('hidden text-muted motion-safe:transition-transform @[630px]:block', open && 'rotate-180')} />
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            id={detailId}
+            initial={{ height: 0 }}
+            animate={{ height: 'auto' }}
+            exit={{ height: 0 }}
+            transition={{ duration: reduce ? 0 : 0.18 }}
+            className="overflow-hidden bg-surface-2"
+          >
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-line p-4">
+              {m.scorelines ? (
+                <>
+                  <div>
+                    <div className="text-caption text-muted">Marcadores probables</div>
+                    <ul className="num mt-1 flex flex-wrap gap-x-3 text-label">
+                      {m.scorelines.top.slice(0, 3).map(({ score, p }) => <li key={score}>{score} <span className="text-muted">{pct(p, 1)}</span></li>)}
+                    </ul>
+                  </div>
+                  <div>
+                    <div className="text-caption text-muted">Más de 2,5 goles</div>
+                    <div className="num mt-1 text-label">{pct(m.scorelines.over25, 1)}</div>
+                  </div>
+                  <div>
+                    <div className="text-caption text-muted">Ambos marcan</div>
+                    <div className="num mt-1 text-label">{pct(m.scorelines.btts, 1)}</div>
+                  </div>
+                </>
+              ) : <span className="text-label text-muted">Sin pronóstico de goles</span>}
+              {m.match_id && <Link to={`/partidos/${encodeURIComponent(m.match_id)}`} className="ml-auto text-label font-medium text-accent hover:underline">Ficha</Link>}
             </div>
-          ) : (
-            <span className="text-caption text-subtle">–</span>
-          )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -181,7 +222,6 @@ function Calendar({ data }: { data: Upcoming[] }) {
   }, [filtered])
   const picked = params.get('dia')
   const active = days.find(([k]) => k === picked) ?? days[0]
-  const showMarket = data.some((m) => m.market)
   const set = (k: string, v: string | null) => {
     const p = new URLSearchParams(params)
     if (v) p.set(k, v)
@@ -190,7 +230,7 @@ function Calendar({ data }: { data: Upcoming[] }) {
   }
 
   return (
-    <Panel className="overflow-hidden">
+    <Panel className="@container">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
         <h2 className="text-[16px] font-semibold tracking-[-0.01em]">Calendario</h2>
         <Segmented
@@ -222,11 +262,11 @@ function Calendar({ data }: { data: Upcoming[] }) {
       {active ? (
         <motion.div key={`${active[0]}-${league}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }} className="divide-y divide-line border-t border-line">
           {active[1].map((m) => (
-            <UpcomingRow key={m.espn_id} m={m} showMarket={showMarket} />
+            <UpcomingRow key={m.espn_id} m={m} />
           ))}
         </motion.div>
       ) : (
-        <p className="px-5 py-10 text-center text-muted">No hay partidos programados para esta liga en las próximas dos semanas.</p>
+        <p className="px-5 py-10 text-center text-muted">Sin partidos programados</p>
       )}
     </Panel>
   )
@@ -249,8 +289,8 @@ function Surprises({ matches }: { matches: MatchSummary[] }) {
     .slice(0, 5)
   return (
     <Panel>
-      <PanelHeader title="El marcador no lo cuenta todo" sub="Últimos 7 días · resultado contrario al xG" />
-      {rows.length === 0 && <p className="px-5 pb-5 text-muted">Ningún resultado contradijo el xG con claridad.</p>}
+      <PanelHeader title="Sorpresas por xG" sub="Últimos 7 días · resultado contrario al xG" />
+      {rows.length === 0 && <p className="px-5 pb-5 text-muted">Sin resultados destacados</p>}
       <ul className="px-2 pb-2">
         {rows.map(({ m }) => {
           const total = (m.home_xg as number) + (m.away_xg as number) || 1
@@ -297,6 +337,7 @@ function RecentResults({ matches }: { matches: MatchSummary[] }) {
           </Link>
         }
       />
+      {!matches.length && <div className="px-5 pb-5 text-label text-muted">Sin resultados</div>}
       <ul className="px-2 pb-2">
         {matches.slice(0, 8).map((m) => {
           const hw = m.home_goals > m.away_goals
@@ -331,11 +372,12 @@ function RecentResults({ matches }: { matches: MatchSummary[] }) {
 /* ---------------------------------------------------------------- página */
 
 export default function Today() {
+  const now = useNow()
   const { data: meta } = useApi<Meta>(api.meta)
   const season = meta?.leagues[0]?.seasons.at(-1)
-  const { data: recent } = useApi<MatchSummary[]>(season ? api.matches({ season, limit: 60 }) : null)
-  const { data: upcoming, error } = useApi<Upcoming[]>(api.upcoming(14))
-  useCrumbs([{ label: 'Hoy' }])
+  const { data: recent, error: recentError } = useApi<MatchSummary[]>(season ? api.matches({ season, limit: 60 }) : null)
+  const { data: upcoming, error, loading, isFixture } = useApiWithFixture(api.upcoming(14), loadUpcoming)
+  useCrumbs([{ label: 'Jornada' }])
 
   const lastWeek = useMemo(() => {
     if (!recent?.length) return []
@@ -346,20 +388,21 @@ export default function Today() {
   return (
     <>
       <PageHeader
-        title={longDay(new Date().toISOString())}
-        sub={meta ? <>{meta.counts.matches.toLocaleString('es-ES')} partidos analizados en 5 ligas · datos hasta el {date(meta.data_through)}</> : <Skeleton className="h-4 w-72" />}
+        title="Jornada"
+        actions={isFixture && <Badge tone="warn">ejemplo</Badge>}
+        sub={longDay(new Date(now).toISOString())}
       />
       {error && <ErrorState message="No se pudo cargar el calendario." />}
       <Stagger className="flex flex-col gap-6">
-        <StaggerItem className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          {upcoming?.[0] ? <NextMatch m={upcoming[0]} /> : <Skeleton className="h-[300px] w-full rounded-panel" />}
-          {upcoming ? <Ahead data={upcoming} /> : <Skeleton className="h-[300px] w-full rounded-panel" />}
+        <StaggerItem className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          {upcoming?.[0] ? <NextMatch m={upcoming[0]} /> : loading ? <Skeleton className="h-[300px] w-full rounded-panel" /> : null}
+          {upcoming?.length ? <Ahead data={upcoming} /> : loading ? <Skeleton className="h-[300px] w-full rounded-panel" /> : null}
         </StaggerItem>
-        <StaggerItem className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          {upcoming ? <Calendar data={upcoming} /> : <Skeleton className="h-[480px] w-full rounded-panel" />}
+        <StaggerItem className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          {loading ? <Skeleton className="h-[480px] w-full rounded-panel" /> : !error && <Calendar data={upcoming ?? []} />}
           <div className="flex flex-col gap-6">
-            {recent ? <RecentResults matches={recent} /> : <Skeleton className="h-80 w-full rounded-panel" />}
-            {recent ? <Surprises matches={lastWeek} /> : <Skeleton className="h-64 w-full rounded-panel" />}
+            {recent ? <RecentResults matches={recent} /> : recentError ? <ErrorState message="Resultados no disponibles." /> : <Skeleton className="h-80 w-full rounded-panel" />}
+            {recent ? <Surprises matches={lastWeek} /> : !recentError && <Skeleton className="h-64 w-full rounded-panel" />}
           </div>
         </StaggerItem>
       </Stagger>

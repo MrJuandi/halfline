@@ -83,7 +83,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
                 <Command.Group heading="Ir a" className={groupClass}>
                   {[
                     { to: '/', label: 'Portada', icon: <CalendarDays size={15} /> },
-                    { to: '/hoy', label: 'Hoy', icon: <CalendarDays size={15} /> },
+                    { to: '/hoy', label: 'Jornada', icon: <CalendarDays size={15} /> },
                     { to: '/partidos', label: 'Partidos', icon: <ListOrdered size={15} /> },
                     { to: '/estilos', label: 'Estilos de juego', icon: <FlaskConical size={15} /> },
                     { to: '/jugadores', label: 'Jugadores', icon: <FlaskConical size={15} /> },

@@ -1,6 +1,6 @@
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import { ChevronDown } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTeams, type Outcome, type Probs } from '../lib/api'
 import { initials, pct, pp } from '../lib/format'
@@ -113,20 +113,20 @@ export function ProbBar({
   return (
     <div className="flex w-full gap-[2px]" style={{ height }}>
       {parts.map((p) => (
-        <motion.div
+        <m.div
           key={p.k}
           className="relative h-full overflow-hidden first:rounded-l-[3px] last:rounded-r-[3px]"
           initial={false}
           animate={{ flexGrow: Math.max(p.v, 0.001) }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          style={{ flexBasis: 0, background: p.c, opacity: muted ? 0.38 : 1 }}
+          style={{ flexBasis: 0, background: muted ? "transparent" : p.c, border: muted ? "1px dashed var(--text-subtle)" : undefined }}
         >
           {labels && p.v >= 0.12 && (
             <span className="absolute inset-0 grid place-items-center text-[11px] font-medium text-bg">
               {pct(p.v)}
             </span>
           )}
-        </motion.div>
+        </m.div>
       ))}
     </div>
   )
@@ -169,7 +169,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
     warn: 'bg-away-soft text-away',
   }
   return (
-    <span className={cx('inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-[4px] px-1.5 text-micro font-medium', tones[tone])}>
+    <span className={cx('inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] px-1.5 text-micro font-medium', tones[tone])}>
       {children}
     </span>
   )
@@ -186,12 +186,12 @@ export function Panel({ children, className }: { children: ReactNode; className?
 
 export function PanelHeader({ title, aside, sub }: { title: ReactNode; aside?: ReactNode; sub?: ReactNode }) {
   return (
-    <header className="flex min-h-12 items-start justify-between gap-4 px-5 pt-4 pb-3">
+    <header className="flex min-h-12 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-3">
       <div className="min-w-0">
         <h3 className="text-[16px] leading-6 font-semibold tracking-[-0.01em]">{title}</h3>
         {sub && <p className="mt-0.5 text-label text-muted">{sub}</p>}
       </div>
-      {aside && <div className="flex shrink-0 items-center gap-2">{aside}</div>}
+      {aside && <div className="flex max-w-full flex-wrap items-center gap-2">{aside}</div>}
     </header>
   )
 }
@@ -235,7 +235,7 @@ export function Segmented<T extends string | number>({
             )}
           >
             {active && (
-              <motion.span
+              <m.span
                 layoutId={`seg-${id}`}
                 className="absolute inset-0 rounded-[6px] bg-surface-3"
                 transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
@@ -255,35 +255,68 @@ export function Tabs<T extends string>({
   tabs,
   onChange,
   id,
+  panelId,
 }: {
   value: T
   tabs: { value: T; label: string; disabled?: boolean; hint?: string }[]
   onChange: (v: T) => void
   id: string
+  panelId?: string
 }) {
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const parent = list.current
+    const selected = parent?.querySelector("[aria-selected=true]")
+    if (!parent || !selected) return
+    const container = parent.getBoundingClientRect()
+    const item = selected.getBoundingClientRect()
+    if (item.left < container.left) parent.scrollLeft += item.left - container.left
+    if (item.right > container.right) parent.scrollLeft += item.right - container.right
+  }, [value])
   return (
-    <div role="tablist" data-ui className="flex gap-1 border-b border-line" /* taste-skill-ignore: pestañas subrayadas de la app */>
+    <div
+      ref={list}
+      role="tablist"
+      aria-label="Vistas"
+      data-ui
+      className="flex max-w-full gap-1 overflow-x-auto border-b border-line"
+      onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
+        const enabled = tabs.filter((t) => !t.disabled)
+        if (!enabled.length) return
+        event.preventDefault()
+        const current = enabled.findIndex((t) => t.value === value)
+        const offset = event.key === "ArrowLeft" ? -1 : 1
+        const target = event.key === "Home" ? 0 : event.key === "End" ? enabled.length - 1 : (current + offset + enabled.length) % enabled.length
+        const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")
+        buttons[target]?.focus({ preventScroll: true })
+        onChange(enabled[target].value)
+      }}
+    >
       {tabs.map((t) => {
         const active = t.value === value
         return (
           <button
             key={t.value}
             role="tab"
+            id={`${id}-tab-${t.value}`}
+            aria-controls={panelId}
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             disabled={t.disabled}
             title={t.hint}
             onClick={() => onChange(t.value)}
             className={cx(
-              'relative -mb-px h-11 px-3.5 text-[14px] font-medium transition-colors duration-[120ms]',
+              'relative h-11 shrink-0 focus-visible:-outline-offset-2 whitespace-nowrap px-2.5 text-[14px] sm:px-3.5 font-medium transition-colors duration-[120ms]',
               active ? 'text-fg' : 'text-muted hover:text-fg',
               t.disabled && 'opacity-40',
             )}
           >
             {t.label}
             {active && (
-              <motion.span
+              <m.span
                 layoutId={`tab-${id}`}
-                className="absolute inset-x-2.5 -bottom-px h-[2px] rounded-full bg-accent"
+                className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-accent"
                 transition={{ type: 'spring', bounce: 0, duration: 0.32 }}
               />
             )}
@@ -346,24 +379,24 @@ export function Stat({ label, value, sub, tone }: { label: ReactNode; value: Rea
 /** Entrada escalonada para los bloques de una página: cada hijo sube 12 px con 60 ms de retraso. */
 export function Stagger({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <motion.div
+    <m.div
       className={className}
       initial="hidden"
       animate="show"
       variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06, delayChildren: 0.05 } } }}
     >
       {children}
-    </motion.div>
+    </m.div>
   )
 }
 
 export function StaggerItem({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <motion.div
+    <m.div
       className={className}
       variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } } }}
     >
       {children}
-    </motion.div>
+    </m.div>
   )
 }
