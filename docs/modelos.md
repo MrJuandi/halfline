@@ -355,7 +355,7 @@ Lectura:
 - Limitaciones: el precio histórico es el de la API (punto medio o última operación), no la horquilla
   real ni la profundidad del libro; con poca liquidez el coste real sería mayor que 0,01.
 
-## 13. Simulación de temporada
+## 11. Simulación de temporada
 
 `python -m futdata.models.simulate` genera `data/processed/season_sim.json` con 10.000 simulaciones
 por liga y semilla fija. Parte de los puntos y goles acumulados en los partidos jugados. El calendario
