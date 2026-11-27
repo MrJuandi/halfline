@@ -54,15 +54,15 @@ function NextMatch({ m }: { m: Upcoming }) {
         </span>
         <span className="num rounded-full bg-accent-soft px-2.5 py-1 font-medium text-accent">{countdown(m.kickoff, now)}</span>
       </div>
-      <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
         <div className="flex min-w-0 flex-col items-start gap-3 md:flex-row md:items-center">
           <TeamBadge team={m.home} size={56} />
-          <span className="truncate text-[22px] leading-7 font-semibold tracking-[-0.02em] md:text-[28px] md:leading-8">{tn(m.home)}</span>
+          <span title={tn(m.home)} className="max-w-full truncate text-[22px] leading-7 font-semibold tracking-[-0.02em] md:min-w-0 md:text-[28px] md:leading-8">{tn(m.home)}</span>
         </div>
         <span className="text-[15px] text-subtle">vs</span>
         <div className="flex min-w-0 flex-col items-end gap-3 md:flex-row-reverse md:items-center">
           <TeamBadge team={m.away} size={56} />
-          <span className="truncate text-right text-[22px] leading-7 font-semibold tracking-[-0.02em] md:text-[28px] md:leading-8">{tn(m.away)}</span>
+          <span title={tn(m.away)} className="max-w-full truncate text-right text-[22px] leading-7 font-semibold tracking-[-0.02em] md:min-w-0 md:text-[28px] md:leading-8">{tn(m.away)}</span>
         </div>
       </div>
       {model && <div className="mt-7">
@@ -94,7 +94,7 @@ function Ahead({ data }: { data: Upcoming[] }) {
       <div className="text-label text-muted">partidos en cinco ligas</div>
       <ul className="mt-auto space-y-2.5 pt-6">
         {counts.map(({ c, n }, i) => (
-          <li key={c} className="grid grid-cols-[104px_1fr_28px] items-center gap-3 text-label">
+          <li key={c} className="grid grid-cols-[104px_minmax(0,1fr)_28px] items-center gap-3 text-label">
             <span className="truncate text-muted">{LEAGUES[c].name}</span>
             <span className="h-2 overflow-hidden rounded-full bg-surface-3">
               <motion.span
