@@ -2,21 +2,9 @@ import { extent } from 'd3-array'
 import { scaleLinear, scaleTime } from 'd3-scale'
 import { area, curveMonotoneX, line } from 'd3-shape'
 import { motion } from 'motion/react'
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { num } from '../lib/format'
-
-/** Ancho real del contenedor para dibujar a escala 1:1 (texto nítido, sin viewBox estirado). */
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null)
-  const [w, setW] = useState(0)
-  useLayoutEffect(() => {
-    if (!ref.current) return
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)))
-    ro.observe(ref.current)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, w]
-}
+import { useWidth } from '../lib/hooks'
 
 /* ---------------------------------------------------------------- serie temporal */
 

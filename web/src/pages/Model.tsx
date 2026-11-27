@@ -1,9 +1,11 @@
+import { useSearchParams } from "react-router-dom"
+import { ModelMethod } from "../components/model-method"
 import { motion } from 'motion/react'
 import { Calibration, Legend } from '../components/charts'
 import { PageHeader, useCrumbs } from '../components/shell'
-import { cx, ErrorState, Panel, PanelHeader, Skeleton, Stagger, StaggerItem } from '../components/ui'
-import { api, useApi, type ModelEval } from '../lib/api'
-import { int, LEAGUES, num, pct, seasonLabel } from '../lib/format'
+import { cx, ErrorState, Panel, PanelHeader, Skeleton, Stat, Tabs } from '../components/ui'
+import { api, useApiWithFixture, type ModelEval } from '../lib/api'
+import { int, LEAGUES, num, pct, seasonLabel, signed } from '../lib/format'
 
 const ease = [0.16, 1, 0.3, 1] as const
 
@@ -19,8 +21,9 @@ const isMarket = (name: string) => name.startsWith('Mercado')
 function Ranking({ e }: { e: ModelEval }) {
   // Las frecuencias quedan tan lejos que aplastarían la escala: ya salen en el veredicto
   const rows = [...e.ranking].filter((r) => r.model !== 'Frecuencias').sort((a, b) => a.logloss - b.logloss)
-  const lo = Math.floor(rows[0].logloss * 100) / 100 - 0.005
-  const hi = Math.ceil(rows.at(-1)!.logloss * 100) / 100 + 0.005
+  if (!rows.length) return <div className="px-5 pb-5 text-label text-muted">Sin modelos evaluados</div>
+  const lo = Math.min(...rows.map((r) => r.logloss + (isMarket(r.model) ? 0 : Math.min(0, r.ci[0] - r.vs_market)))) - 0.005
+  const hi = Math.max(...rows.map((r) => r.logloss + (isMarket(r.model) ? 0 : Math.max(0, r.ci[1] - r.vs_market)))) + 0.005
   const x = (v: number) => ((v - lo) / (hi - lo)) * 100
   return (
     <ul className="space-y-1 px-5 pb-5">
@@ -28,10 +31,9 @@ function Ranking({ e }: { e: ModelEval }) {
         const shown = r.model === e.model
         const market = isMarket(r.model)
         return (
-          <li key={r.model} className={cx('grid grid-cols-[minmax(0,190px)_minmax(0,1fr)_56px] items-center gap-4 rounded-[8px] px-2 py-1.5', shown && 'bg-surface-2')}>
-            <span className={cx('truncate text-label', market || shown ? 'font-medium text-fg' : 'text-muted')}>
+          <li key={r.model} className={cx('grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_48px] items-center gap-2 sm:grid-cols-[minmax(0,190px)_minmax(0,1fr)_56px] sm:gap-4 rounded-[8px] px-2 py-1.5', shown && 'bg-surface-2')}>
+             <span title={r.model} className={cx('truncate text-label', market || shown ? 'font-medium text-fg' : 'text-muted')}>
               {r.model}
-              {shown && <span className="ml-2 text-caption text-accent">en la web</span>}
             </span>
             <span className="relative h-5">
               <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-surface-3" />
@@ -44,7 +46,7 @@ function Ranking({ e }: { e: ModelEval }) {
               )}
               <motion.span
                 className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                style={{ background: market ? 'var(--accent)' : shown ? 'var(--text)' : 'var(--text-subtle)' }}
+                style={{ background: market ? "var(--surface-1)" : shown ? "var(--accent)" : "var(--text-subtle)", border: market ? "1.5px dashed var(--text-muted)" : undefined }}
                 initial={{ left: '100%', opacity: 0 }}
                 animate={{ left: `${x(r.logloss)}%`, opacity: 1 }}
                 transition={{ duration: 0.8, delay: 0.15 + i * 0.04, ease }}
@@ -54,11 +56,7 @@ function Ranking({ e }: { e: ModelEval }) {
           </li>
         )
       })}
-      <li className="grid grid-cols-[minmax(0,190px)_minmax(0,1fr)_56px] gap-4 px-2 pt-2 text-caption text-muted">
-        <span />
-        <span className="flex justify-between"><span>← acierta más</span><span>log-loss</span></span>
-        <span />
-      </li>
+      <li className="px-2 pt-2 text-right text-caption text-muted">Log-loss ↓</li>
     </ul>
   )
 }
@@ -70,7 +68,7 @@ function Bets({ e }: { e: ModelEval }) {
   const x = (v: number) => ((v - lo) / (hi - lo)) * 100
   return (
     <Panel>
-      <PanelHeader title="Si se apostara con ellos" sub="Retorno por euro apostado donde el modelo se separa del mercado, con su intervalo del 95 %" />
+      <PanelHeader title="Apuestas simuladas" sub="Retorno por euro · IC 95 %" />
       <ul className="space-y-3 px-5 pb-5">
         {rows.map((r) => (
           <li key={r.model} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_64px] items-center gap-4 text-label">
@@ -87,99 +85,68 @@ function Bets({ e }: { e: ModelEval }) {
           </li>
         ))}
       </ul>
-      <p className="px-5 pb-5 text-label text-muted">Ninguna estrategia gana dinero de forma fiable: el margen de las casas se come cualquier ventaja pequeña. Sin dinero real, solo análisis.</p>
     </Panel>
   )
 }
 
-export default function Model() {
-  useCrumbs([{ label: 'Modelo' }])
-  const { data: e, error } = useApi<ModelEval>(api.model)
-  if (error) return <ErrorState message="No se pudo cargar la evaluación del modelo." hint="Genera el informe con python -m futdata.models y recarga." />
+function Precision() {
+  const { data: e, error, loading } = useApiWithFixture<ModelEval>(api.model)
+  if (error) return <ErrorState message="No se pudo cargar la evaluación del modelo." />
+  if (loading) return <div className="space-y-6"><Skeleton className="h-24" /><Skeleton className="h-64" /><div className="grid gap-6 xl:grid-cols-2"><Skeleton className="h-96" /><Skeleton className="h-96" /></div></div>
   const total = e?.leagues.find((l) => l.league === null)
-  const gap = total ? total.model.logloss - total.market.logloss : 0
+  if (!e || !total) return <Panel className="p-6 text-label text-muted">Evaluación no disponible</Panel>
+  const gap = total.model.logloss - total.market.logloss
+  const interval = e.ranking.find((r) => r.model === e.model)?.ci
+  const frequencies = e.ranking.find((r) => r.model === "Frecuencias")
   return (
-    <>
-      <PageHeader
-        title="Modelo"
-        sub={e && total ? `Evaluación fuera de muestra · ${e.seasons.map(seasonLabel).join(' y ')} · ${int(total.n)} partidos que el modelo nunca vio` : <Skeleton className="h-4 w-80" />}
-      />
-      {!e || !total ? (
-        <Skeleton className="h-[480px] w-full rounded-panel" />
-      ) : (
-        <Stagger className="flex flex-col gap-6">
-          <StaggerItem>
-            <section className="grid gap-8 py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-center">
-              <div>
-                <h2 className="text-[34px] leading-[38px] font-semibold tracking-[-0.035em] md:text-[44px] md:leading-[48px]">
-                  El mercado sigue por delante.
-                </h2>
-                <p className="mt-4 max-w-[46ch] text-[16px] leading-[1.6] text-muted">
-                  El mejor modelo propio, {e.model}, queda a {num(gap, 3)} de log-loss de las cuotas sin margen. Es mucho mejor que repetir las frecuencias de siempre, pero las casas saben algo más que el Elo y el xG.
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { label: 'Mercado', v: total.market.logloss, tone: 'text-accent' },
-                  { label: e.model, v: total.model.logloss, tone: 'text-fg' },
-                  { label: 'Frecuencias', v: e.ranking.find((r) => r.model === 'Frecuencias')?.logloss ?? null, tone: 'text-muted' },
-                ].map((t) => (
-                  <div key={t.label} className="min-w-0">
-                    <div className={cx('num text-[30px] leading-9 font-semibold tracking-[-0.03em]', t.tone)}>{num(t.v, 3)}</div>
-                    <div className="mt-1 truncate text-label text-muted">{t.label}</div>
-                  </div>
-                ))}
-                <p className="col-span-3 text-caption text-muted">Log-loss medio por partido: menos es mejor.</p>
-              </div>
-            </section>
-          </StaggerItem>
-
-          <StaggerItem className="grid grid-cols-1 gap-8 py-2 lg:grid-cols-3">
+    <div className="space-y-6">
+      <div className="grid grid-cols-3 gap-3">
+        <Stat label="Log-loss modelo" value={num(total.model.logloss, 3)} sub={e.model} tone="accent" />
+        <Stat label="Log-loss mercado" value={num(total.market.logloss, 3)} sub={e.market} />
+        <Stat label="Diferencia" value={signed(gap, 3)} sub={interval && `IC 95 % [${signed(interval[0], 3)}, ${signed(interval[1], 3)}]`} />
+      </div>
+      <Panel>
+        <PanelHeader title="Métricas de prueba" sub={`${int(total.n)} partidos · ${e.seasons.map(seasonLabel).join(", ")}`} />
+        <table className="w-full text-label">
+          <thead className="border-y border-line text-caption text-muted">
+            <tr><th scope="col" className="px-4 py-2 text-left font-normal">Métrica ↓</th><th scope="col" className="px-4 py-2 text-right font-normal">Modelo</th><th scope="col" className="px-4 py-2 text-right font-normal">Mercado</th></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
             {METRICS.map((m) => {
               const a = total.model[m.k]
               const b = total.market[m.k]
               return (
-                <section key={m.k}>
-                  <div className="text-label font-medium">{m.label}</div>
-                  <div className="mt-3 flex items-baseline gap-6">
-                    <div>
-                      <div className="num text-[28px] leading-8 font-semibold tracking-[-0.03em]">{num(a, 3)}</div>
-                      <div className="text-caption text-muted">{e.model}</div>
-                    </div>
-                    <div>
-                      <div className="num text-[28px] leading-8 font-semibold tracking-[-0.03em] text-accent">{num(b, 3)}</div>
-                      <div className="text-caption text-muted">Mercado</div>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-caption text-muted">
-                    {a > b ? `El mercado gana por ${num(a - b, 3)}.` : `El modelo gana por ${num(b - a, 3)}.`} {m.hint} Menor es mejor.
-                  </p>
-                </section>
+                <tr key={m.k}>
+                  <th scope="row" className="px-4 py-2 text-left font-medium" title={m.hint}>{m.label}</th>
+                  <td className={cx("num px-4 py-2 text-right", a < b && "font-semibold")}>{num(a, 3)}</td>
+                  <td className={cx("num px-4 py-2 text-right", b < a && "font-semibold")}>{num(b, 3)}</td>
+                </tr>
               )
             })}
-          </StaggerItem>
+          </tbody>
+        </table>
+      </Panel>
 
-          <StaggerItem>
             <Panel>
-              <PanelHeader title="Todos los modelos probados" sub="Mismos partidos de test; la barra gris es el intervalo del 95 % de su distancia al mercado" />
+              <PanelHeader title="Ranking de modelos" sub="Log-loss · IC 95 % vs. mercado" />
               <Ranking e={e} />
+              {frequencies && <div className="flex justify-between border-t border-line px-5 py-2 text-label text-muted"><span>Frecuencias</span><span className="num">{num(frequencies.logloss, 3)}</span></div>}
             </Panel>
-          </StaggerItem>
 
-          <StaggerItem className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <Panel>
               <PanelHeader
                 title="Calibración"
-                sub="Si se dice 30 %, ¿pasa el 30 % de las veces? Las tres salidas de cada partido, por tramos"
                 aside={<Legend items={[{ label: e.model, color: 'var(--accent)' }, { label: 'Mercado', color: 'var(--text-muted)', dashed: true }]} />}
               />
               <div className="px-5 pb-5">
-                <Calibration model={e.calibration.model} market={e.calibration.market} height={360} />
+                {e.calibration.model.length || e.calibration.market.length ? <Calibration model={e.calibration.model} market={e.calibration.market} height={360} /> : <div className="text-label text-muted">Sin datos de calibración</div>}
               </div>
             </Panel>
-            <Panel className="overflow-x-auto">
-              <PanelHeader title="Por liga" sub={`Log-loss de ${e.model} y del mercado en los mismos partidos`} />
-              <table className="w-full min-w-[520px] text-label">
+            <Panel className="min-w-0">
+              <PanelHeader title="Por liga" sub="Log-loss" />
+              <div className="overflow-x-auto" role="region" aria-label="Precisión por liga" tabIndex={0}>
+              <table className="w-full min-w-[510px] text-label">
                 <thead className="border-y border-line text-caption text-muted">
                   <tr>
                     <th className="px-5 py-2.5 text-left font-normal">Liga</th>
@@ -198,7 +165,7 @@ export default function Model() {
                         <td className={cx('px-5', all && 'font-semibold')}>{all ? 'Todas' : LEAGUES[r.league!].name}</td>
                         <td className="num px-2 text-right text-muted">{int(r.n)}</td>
                         <td className={cx('num px-2 text-right', d < 0 ? 'font-semibold' : 'text-muted')}>{num(r.model.logloss, 3)}</td>
-                        <td className={cx('num px-2 text-right', d >= 0 ? 'font-semibold text-accent' : 'text-muted')}>{num(r.market.logloss, 3)}</td>
+                        <td className={cx('num px-2 text-right', d >= 0 ? 'font-semibold' : 'text-muted')}>{num(r.market.logloss, 3)}</td>
                         <td className="px-5">
                           <div className="flex items-center gap-2">
                             <div className="h-1.5 w-28 overflow-hidden rounded-full bg-surface-3">
@@ -212,13 +179,34 @@ export default function Model() {
                   })}
                 </tbody>
               </table>
-              <p className="px-5 py-4 text-caption text-muted">Valores positivos: el mercado está por delante. Mejor valor de cada fila en negrita.</p>
+              </div>
             </Panel>
-          </StaggerItem>
+      </div>
+      {e.bets.length > 0 && <Bets e={e} />}
+    </div>
+  )
+}
 
-          <StaggerItem>{e.bets.length > 0 && <Bets e={e} />}</StaggerItem>
-        </Stagger>
-      )}
+const TABS = [
+  { value: "como-funciona", label: "Cómo funciona" },
+  { value: "precision", label: "Precisión" },
+]
+
+export default function Model() {
+  useCrumbs([{ label: "Modelo" }])
+  const [params, setParams] = useSearchParams()
+  const tab = params.get("tab") === "precision" ? "precision" : "como-funciona"
+  return (
+    <>
+      <PageHeader title="Modelo" />
+      <div className="mb-6">
+        <Tabs id="model" tabs={TABS} value={tab} onChange={(value) => setParams((previous) => {
+          const next = new URLSearchParams(previous)
+          next.set("tab", value)
+          return next
+        })} />
+      </div>
+      {tab === "precision" ? <Precision /> : <ModelMethod />}
     </>
   )
 }
