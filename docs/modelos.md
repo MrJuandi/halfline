@@ -354,3 +354,64 @@ Lectura:
   Encaja con la sección 6: el once titular explica el 10 % del movimiento de la cuota hasta el cierre.
 - Limitaciones: el precio histórico es el de la API (punto medio o última operación), no la horquilla
   real ni la profundidad del libro; con poca liquidez el coste real sería mayor que 0,01.
+
+## 11. xG propio
+
+`python -m futdata.models.xg` genera `shots_xg.parquet`, `xg_model.json` y `xg_model.joblib`
+en `data/processed/`. Se usan 240.231 tiros de PitchAPI. Las coordenadas están en metros
+(x de 0,38 a 104,91 e y de 0,20 a 67,87). El punto de penalti (94, 34) sitúa la portería atacada
+en (105, 34) para ambos equipos. Se excluyen los autogoles. Los penaltis reciben la tasa de gol
+del tramo de entrenamiento (79,15 % en el test y 78,51 % en el modelo final).
+
+El modelo de jugada usa árboles de gradiente (`HistGradientBoostingClassifier`) con distancia,
+ángulo entre postes, coordenadas, indicador de área, golpeo, situación y minuto. Las tres
+configuraciones comparten una tasa de aprendizaje de 0,07. Se ajustan en 2021/22–2023/24 y se
+eligen por log-loss en 2024/25.
+
+| Hojas máximas | Tiros mínimos por hoja | Iteraciones | Penalización L2 | Log-loss validación |
+|---|---|---|---|---|
+| 15 | 100 | 150 | 2,0 | 0,28364 |
+| **31** | **100** | **180** | **3,0** | **0,28332** |
+| 31 | 250 | 140 | 5,0 | 0,28387 |
+
+Test 2025/26–2026/27 con un único ajuste en 2021/22–2024/25 (180.787 tiros). La comparación
+usa los mismos 59.444 tiros y 6.304 goles para ambos modelos.
+
+| Modelo | Log-loss | Brier | AUC | Suma de xG |
+|---|---|---|---|---|
+| xG propio | 0,27787 | 0,07898 | 0,78597 | 6.585,93 |
+| xG de PitchAPI | 0,26497 | 0,07509 | 0,81389 | 6.652,76 |
+
+Al permutar variables del test, las mayores subidas de log-loss son las del ángulo (+0,03471),
+la distancia (+0,01462) y el golpeo (+0,01409). El informe incluye diez tramos de calibración por
+cuantiles, sumas por situación y una cuadrícula para un tiro con el pie en jugada al minuto 45.
+El parquet predice cada temporada con las demás, incluidas las posteriores si están disponibles.
+Los tiros de la temporada reservada quedan fuera del ajuste y de la elección de hiperparámetros.
+El modelo guardado y la cuadrícula se ajustan con todas las temporadas.
+
+## 12. Probabilidad en directo
+
+`python -m futdata.models.live` genera `live_probs.parquet` y `live_model.json` en
+`data/processed/`. Se acumulan goles y rojas de PitchAPI en los minutos 0–90. El descuento del
+primer tiempo entra en el 45 y el del segundo en el 90. Se descartan los partidos cuyo recuento
+de goles difiere del marcador oficial y los que carecen del prior fuera de muestra de Elo + plantilla.
+
+La logística multinomial se ajusta con un estado por cada cinco minutos y usa los log-odds del prior,
+el tiempo restante, las diferencias de goles y rojas, sus interacciones con el tiempo, la
+interacción del marcador con el prior y los indicadores de ventaja de dos goles o más. Se predice
+cada minuto con una ventana creciente desde 2022/23 hasta la temporada anterior. El archivo de
+priors empieza en 2024/25 (1.744 partidos con eventos verificados), por lo que la evaluación
+fuera de muestra empieza en 2025/26. Incluye 1.749 partidos de 2025/26 y 520 de 2026/27.
+
+| Minuto | Log-loss en directo | Log-loss del prior |
+|---|---|---|
+| 0 | 0,98469 | 0,98469 |
+| 30 | 0,89634 | 0,98469 |
+| 45 | 0,81072 | 0,98469 |
+| 60 | 0,72041 | 0,98469 |
+| 75 | 0,57368 | 0,98469 |
+| 90 | 0,00000 | 0,98469 |
+
+El minuto 0 devuelve el prior. El minuto 90 ya incluye el descuento y asigna el 100 % al
+resultado del marcador acumulado. El JSON recoge el log-loss cada cinco minutos y los
+coeficientes del último ajuste para local y visitante con el empate como referencia.
