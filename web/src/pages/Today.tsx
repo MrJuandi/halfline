@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { JornadaCalendar } from '../components/jornada-calendar'
 import { calendarKeys, jornadaRowId } from '../components/jornada-data'
-import { JornadaDisagreements, MarketSource } from '../components/jornada-market'
+import { JornadaMarket } from '../components/jornada-market'
+import { ModelVsMarket } from '../components/model-vs-market'
 import { PageHeader, useCrumbs } from '../components/shell'
-import { Badge, cx, ErrorState, Panel, PanelHeader, ProbBar, Skeleton, TeamBadge } from '../components/ui'
+import { Badge, cx, ErrorState, Panel, PanelHeader, Skeleton, TeamBadge } from '../components/ui'
 import { api, prefetch, useApi, useApiWithFixture, type MatchSummary, type Meta, type Upcoming, teamName as tn } from '../lib/api'
 import { dayKey, LEAGUE_ORDER, LEAGUES, longDay, pct, relativeDays, time } from '../lib/format'
 
@@ -31,7 +32,7 @@ function countdown(iso: string, now: number) {
 }
 
 function NextMatch({ m, now }: { m: Upcoming; now: number }) {
-  const { model, market } = m
+  const { model } = m
   const parts = [
     { k: 'home' as const, label: tn(m.home), color: 'text-home' },
     { k: 'draw' as const, label: 'Empate', color: 'text-draw' },
@@ -58,29 +59,16 @@ function NextMatch({ m, now }: { m: Upcoming; now: number }) {
       </div>
       <div className="mt-5 space-y-2.5">
         {model && (
-          <div>
-            <div className="font-mono text-[11px] text-muted">Modelo</div>
-            <div className="mt-1 mb-2 grid grid-cols-3 gap-2">
-              {parts.map((p, i) => (
-                <div key={p.k} className={cx('min-w-0', i === 1 && 'text-center', i === 2 && 'text-right')}>
-                  <div className={cx('num text-[24px] leading-tight font-semibold tracking-[-0.03em] sm:text-[32px]', p.color)}>{pct(model[p.k])}</div>
-                  <div className="truncate text-label text-muted">{p.label}</div>
-                </div>
-              ))}
-            </div>
-            <ProbBar probs={model} height={10} />
+          <div className="grid grid-cols-3 gap-2">
+            {parts.map((p, i) => (
+              <div key={p.k} className={cx('min-w-0', i === 1 && 'text-center', i === 2 && 'text-right')}>
+                <div className={cx('num text-[24px] leading-tight font-semibold tracking-[-0.03em] sm:text-[32px]', p.color)}>{pct(model[p.k])}</div>
+                <div className="truncate text-label text-muted">{p.label}</div>
+              </div>
+            ))}
           </div>
         )}
-        {market ? (
-          <div>
-            <div className="mb-1.5 flex items-center gap-2 font-mono text-[11px] text-muted">
-              Mercado <MarketSource source={m.market_source} />
-            </div>
-            <div role="img" aria-label={`Mercado: local ${pct(market.home)}, empate ${pct(market.draw)}, visitante ${pct(market.away)}`}>
-              <ProbBar probs={market} height={10} muted />
-            </div>
-          </div>
-        ) : <div className="font-mono text-[11px] text-muted">Sin mercado todavía</div>}
+        <ModelVsMarket match={m} />
       </div>
     </Panel>
   )
@@ -233,7 +221,7 @@ export default function Today() {
             />
           )}
           <div className="flex min-w-0 flex-col gap-6">
-            {loading ? <Skeleton className="h-80 w-full" /> : !error && <JornadaDisagreements data={calendarData} onMatch={goToMatch} />}
+            {loading ? <Skeleton className="h-80 w-full" /> : !error && <JornadaMarket data={calendarData} onMatch={goToMatch} />}
             {recent ? <RecentResults matches={recent} /> : recentError ? <ErrorState message="Resultados no disponibles." /> : <Skeleton className="h-80 w-full" />}
           </div>
         </div>
