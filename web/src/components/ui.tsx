@@ -119,7 +119,7 @@ export function ProbBar({
           initial={false}
           animate={{ flexGrow: Math.max(p.v, 0.001) }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          style={{ flexBasis: 0, background: p.c, opacity: muted ? 0.38 : 1 }}
+          style={{ flexBasis: 0, background: muted ? "transparent" : p.c, border: muted ? "1px dashed var(--text-subtle)" : undefined }}
         >
           {labels && p.v >= 0.12 && (
             <span className="absolute inset-0 grid place-items-center text-[11px] font-medium text-bg">
@@ -262,7 +262,7 @@ export function Tabs<T extends string>({
   id: string
 }) {
   return (
-    <div role="tablist" data-ui className="flex gap-1 border-b border-line" /* taste-skill-ignore: pestañas subrayadas de la app */>
+    <div role="tablist" data-ui className="flex max-w-full gap-1 overflow-x-auto border-b border-line" /* taste-skill-ignore: pestañas subrayadas de la app */>
       {tabs.map((t) => {
         const active = t.value === value
         return (
@@ -274,7 +274,7 @@ export function Tabs<T extends string>({
             title={t.hint}
             onClick={() => onChange(t.value)}
             className={cx(
-              'relative -mb-px h-11 px-3.5 text-[14px] font-medium transition-colors duration-[120ms]',
+              'relative h-11 shrink-0 whitespace-nowrap px-3.5 text-[14px] font-medium transition-colors duration-[120ms]',
               active ? 'text-fg' : 'text-muted hover:text-fg',
               t.disabled && 'opacity-40',
             )}
@@ -283,7 +283,7 @@ export function Tabs<T extends string>({
             {active && (
               <motion.span
                 layoutId={`tab-${id}`}
-                className="absolute inset-x-2.5 -bottom-px h-[2px] rounded-full bg-accent"
+                className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-accent"
                 transition={{ type: 'spring', bounce: 0, duration: 0.32 }}
               />
             )}

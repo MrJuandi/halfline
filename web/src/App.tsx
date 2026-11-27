@@ -4,7 +4,7 @@ import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-
 import { AppShell, useCrumbs } from './components/shell'
 import { ErrorState, Skeleton } from './components/ui'
 import { api, useApi, type Meta } from './lib/api'
-import Today from './pages/Today'
+const Today = lazy(() => import("./pages/Today"))
 
 const Matches = lazy(() => import('./pages/Matches'))
 const Match = lazy(() => import('./pages/Match'))

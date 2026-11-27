@@ -71,6 +71,14 @@ function NavItem({ to, icon, label, collapsed, end }: { to: string; icon: ReactN
   )
 }
 
+function NavGroup({ label, collapsed }: { label: string; collapsed: boolean }) {
+  return (
+    <div className="mx-2 mt-3 border-t border-line pt-2">
+      <span className={cx("text-caption text-muted", collapsed && "sr-only")}>{label}</span>
+    </div>
+  )
+}
+
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { data: meta } = useApi<Meta>(api.meta)
   const season = meta?.leagues[0]?.seasons.at(-1)
@@ -89,14 +97,9 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-        <NavItem to="/hoy" icon={<CalendarDays size={18} strokeWidth={1.6} />} label="Hoy" collapsed={collapsed} />
+        <NavItem to="/hoy" icon={<CalendarDays size={18} strokeWidth={1.6} />} label="Jornada" collapsed={collapsed} />
         <NavItem to="/partidos" icon={<ListOrdered size={18} strokeWidth={1.6} />} label="Partidos" collapsed={collapsed} />
-        <NavItem to="/estilos" icon={<Orbit size={18} strokeWidth={1.6} />} label="Estilos" collapsed={collapsed} />
-        <NavItem to="/jugadores" icon={<UserRound size={18} strokeWidth={1.6} />} label="Jugadores" collapsed={collapsed} />
-        <NavItem to="/modelo" icon={<FlaskConical size={18} strokeWidth={1.6} />} label="Modelo" collapsed={collapsed} />
-
-        <div className={cx('mt-6 mb-1.5 px-2.5 text-[13px] text-subtle', collapsed && 'sr-only')}>Ligas</div>
-        {collapsed && <div className="mx-auto my-2 h-px w-6 bg-line" />}
+        <NavGroup label="Ligas" collapsed={collapsed} />
         {LEAGUE_ORDER.map((code) => (
           <NavItem
             key={code}
@@ -113,9 +116,12 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
           />
         ))}
 
-        <div className="mt-auto pt-4">
-          <NavItem to="/datos" icon={<Database size={18} strokeWidth={1.6} />} label="Datos" collapsed={collapsed} />
-        </div>
+        <NavGroup label="Análisis" collapsed={collapsed} />
+        <NavItem to="/estilos" icon={<Orbit size={18} strokeWidth={1.6} />} label="Estilos" collapsed={collapsed} />
+        <NavItem to="/jugadores" icon={<UserRound size={18} strokeWidth={1.6} />} label="Jugadores" collapsed={collapsed} />
+        <NavGroup label="Sistema" collapsed={collapsed} />
+        <NavItem to="/modelo" icon={<FlaskConical size={18} strokeWidth={1.6} />} label="Modelo" collapsed={collapsed} />
+        <NavItem to="/datos" icon={<Database size={18} strokeWidth={1.6} />} label="Datos" collapsed={collapsed} />
       </nav>
 
       <div className={cx('flex items-center border-t border-line p-3', collapsed ? 'justify-center' : 'justify-between')}>
@@ -161,6 +167,7 @@ function Topbar({ crumbs, onSearch }: { crumbs: Crumb[]; onSearch: () => void })
       <div className="ml-auto flex items-center gap-2">
         <button
           onClick={onSearch}
+          aria-label="Buscar equipo o partido"
           className="flex h-10 items-center gap-2.5 rounded-ctl bg-surface-1 pl-3.5 pr-2 text-[15px] text-muted transition-[color,background-color,transform] hover:bg-surface-3 hover:text-fg active:scale-[0.98]"
         >
           <Search size={17} strokeWidth={1.7} />
@@ -198,7 +205,7 @@ function Topbar({ crumbs, onSearch }: { crumbs: Crumb[]; onSearch: () => void })
 
 function MobileNav() {
   const items = [
-    { to: '/hoy', label: 'Hoy', icon: <CalendarDays size={18} strokeWidth={1.6} />, end: true },
+    { to: '/hoy', label: 'Jornada', icon: <CalendarDays size={18} strokeWidth={1.6} />, end: true },
     { to: '/partidos', label: 'Partidos', icon: <ListOrdered size={18} strokeWidth={1.6} /> },
     { to: '/ligas/SP1', label: 'Ligas', icon: <Trophy size={18} strokeWidth={1.6} /> },
     { to: '/modelo', label: 'Modelo', icon: <FlaskConical size={18} strokeWidth={1.6} /> },
