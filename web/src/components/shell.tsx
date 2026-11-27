@@ -47,7 +47,7 @@ function NavItem({ to, icon, label, collapsed, end }: { to: string; icon: ReactN
       title={collapsed ? label : undefined}
       className={({ isActive }) =>
         cx(
-          'group relative flex h-10 items-center gap-3 rounded-ctl px-2.5 text-[15px] font-medium transition-[color,background-color,transform] duration-[120ms] active:scale-[0.98]',
+          'nav-item group relative flex h-10 items-center gap-3 px-2.5 transition-[color,background-color,transform] duration-[120ms] active:scale-[0.98]',
           isActive ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg',
         )
       }

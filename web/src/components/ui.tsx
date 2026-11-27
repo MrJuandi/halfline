@@ -111,7 +111,7 @@ export function ProbBar({
     { k: 'away', v: probs.away, c: 'var(--away)' },
   ]
   return (
-    <div className="flex w-full gap-[2px]" style={{ height }}>
+    <div className="seg flex w-full gap-[6px]" style={{ height, opacity: muted ? 0.45 : 1 }}>
       {parts.map((p) => (
         <m.div
           key={p.k}
@@ -119,7 +119,7 @@ export function ProbBar({
           initial={false}
           animate={{ flexGrow: Math.max(p.v, 0.001) }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          style={{ flexBasis: 0, background: muted ? "transparent" : p.c, border: muted ? "1px dashed var(--text-subtle)" : undefined }}
+          style={{ flexBasis: 0, background: p.c }}
         >
           {labels && p.v >= 0.12 && (
             <span className="absolute inset-0 grid place-items-center text-[11px] font-medium text-bg">
@@ -181,7 +181,7 @@ export function Skeleton({ className, style }: { className?: string; style?: Rea
 
 /** Superficie: un paso de tono sobre el fondo, sin borde ni sombra (como la portada). */
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx('rounded-panel bg-surface-1', className)}>{children}</section>
+  return <section className={cx('panel bg-surface-1', className)}>{children}</section>
 }
 
 export function PanelHeader({ title, aside, sub }: { title: ReactNode; aside?: ReactNode; sub?: ReactNode }) {

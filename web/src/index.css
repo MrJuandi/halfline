@@ -1,9 +1,11 @@
 @import "tailwindcss";
+@import "@fontsource-variable/martian-mono/standard.css";
 
 /* ----------------------------------------------------------------------------
    Halfline · sistema visual
-   Superficies por niveles de luminosidad, bordes de 1px, un único acento
-   (verde césped). Local = azul, visitante = ámbar (par apto para daltónicos).
+   Estilo «portfolio»: índigo casi negro, tinta crema, esquinas rectas, bordes de 1px,
+   titulares en Martian Mono condensada y barras segmentadas. Acento ámbar (escala inferno).
+   Local = cian, visitante = naranja (par apto para daltónicos).
    Ver docs/design/research.md.
 ---------------------------------------------------------------------------- */
 
@@ -23,28 +25,28 @@
 :root,
 .theme-dark {
   color-scheme: dark;
-  --bg: #0c0d0f;
-  --surface-1: #121316;
-  --surface-2: #17181c;
-  --surface-3: #1e1f24;
-  --border: #23252a;
-  --border-strong: #31333a;
-  --text: #ededef;
-  --text-muted: #a0a1a8;
-  --text-subtle: #7e8089;
-  --accent: #4cc38a;
-  --accent-soft: rgb(76 195 138 / 0.12);
-  --home: #5b9bf0;
-  --home-soft: rgb(91 155 240 / 0.14);
-  --draw: #8e9096;
-  --away: #e5a54b;
-  --away-soft: rgb(229 165 75 / 0.14);
-  --pos: #4cc38a;
-  --neg: #e5616b;
-  --pitch-line: #3d4048;
-  --heat-0: rgb(76 195 138 / 0);
-  --heat-1: rgb(76 195 138 / 0.9);
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.4);
+  --bg: #0b0a10;
+  --surface-1: #13111a;
+  --surface-2: #18161f;
+  --surface-3: #211e2a;
+  --border: #2a2733;
+  --border-strong: #48434f;
+  --text: #ece8df;
+  --text-muted: #bdb8c0;
+  --text-subtle: #938e9c;
+  --accent: #fbb91f;
+  --accent-soft: rgb(251 185 31 / 0.12);
+  --home: #5cc8ea;
+  --home-soft: rgb(92 200 234 / 0.14);
+  --draw: #6b6575;
+  --away: #f57d15;
+  --away-soft: rgb(245 125 21 / 0.14);
+  --pos: #fbb91f;
+  --neg: #d44842;
+  --pitch-line: #3a3644;
+  --heat-0: rgb(251 185 31 / 0);
+  --heat-1: rgb(251 185 31 / 0.9);
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.5);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
@@ -52,33 +54,33 @@
 :root[data-theme="light"],
 .theme-light {
   color-scheme: light;
-  --bg: #f3f3f1;
-  --surface-1: #ffffff;
-  --surface-2: #f3f3f1;
-  --surface-3: #e9e9e6;
-  --border: #e6e6e3;
-  --border-strong: #d4d4cf;
-  --text: #18181b;
-  --text-muted: #5f6068;
-  --text-subtle: #8b8c93;
-  --accent: #18794e;
-  --accent-soft: rgb(24 121 78 / 0.09);
-  --home: #2563c9;
-  --home-soft: rgb(37 99 201 / 0.1);
-  --draw: #7a7c83;
-  --away: #b7741a;
-  --away-soft: rgb(183 116 26 / 0.12);
-  --pos: #18794e;
-  --neg: #c4323d;
-  --pitch-line: #d9d9d4;
-  --heat-0: rgb(24 121 78 / 0);
-  --heat-1: rgb(24 121 78 / 0.85);
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px rgb(0 0 0 / 0.1);
+  --bg: #f1ede4;
+  --surface-1: #faf7f0;
+  --surface-2: #ece7dc;
+  --surface-3: #e2dccf;
+  --border: #d8d1c3;
+  --border-strong: #b9b0a0;
+  --text: #0b0a10;
+  --text-muted: #48434f;
+  --text-subtle: #6f6979;
+  --accent: #a86500;
+  --accent-soft: rgb(168 101 0 / 0.1);
+  --home: #1a7fa6;
+  --home-soft: rgb(26 127 166 / 0.1);
+  --draw: #8a8494;
+  --away: #c2560c;
+  --away-soft: rgb(194 86 12 / 0.12);
+  --pos: #a86500;
+  --neg: #b23a35;
+  --pitch-line: #cfc7b7;
+  --heat-0: rgb(168 101 0 / 0);
+  --heat-1: rgb(168 101 0 / 0.85);
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.12);
 }
 
 @theme {
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-mono: "Martian Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-bg: var(--bg);
   --color-surface-1: var(--surface-1);
@@ -117,9 +119,9 @@
   --text-micro: 12px;
   --text-micro--line-height: 16px;
 
-  --radius-ctl: 8px;
-  --radius-panel: 14px;
-  --radius-dialog: 16px;
+  --radius-ctl: 0px;
+  --radius-panel: 0px;
+  --radius-dialog: 0px;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -140,13 +142,12 @@
     font-feature-settings: "ss01", "cv11";
   }
   ::selection {
-    background: var(--accent-soft);
-    color: var(--text);
+    background: var(--accent);
+    color: var(--bg);
   }
   :focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 4px;
+    outline-offset: 3px;
   }
   button { cursor: default; }
   button:not(:disabled):active { transition-duration: 80ms; }
@@ -154,7 +155,6 @@
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-thumb {
     background: var(--border-strong);
-    border-radius: 10px;
     border: 3px solid var(--bg);
   }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -163,7 +163,7 @@
 @layer utilities {
   .tnum { font-variant-numeric: tabular-nums; }
   /* Cifras: la misma Geist que el texto, con figuras tabulares para que las columnas cuadren */
-  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+  .num { font-family: var(--font-mono); font-stretch: 75%; font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
   .hairline { box-shadow: inset 0 0 0 1px var(--border); }
   .float-shadow { box-shadow: var(--shadow-float); }
 }
@@ -204,17 +204,13 @@ html { scroll-behavior: smooth; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Control deslizante de «Cómo funciona»: pista sólida, pulgar cuadrado en el acento */
-.stage-range { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; background: transparent; }
-.stage-range::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--text) var(--fill), var(--surface-3) var(--fill)); } /* taste-skill-ignore: relleno de pista, no decoración */
-.stage-range::-moz-range-track { height: 8px; border-radius: 4px; background: var(--surface-3); }
-.stage-range::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--text); }
-.stage-range::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 6px; background: var(--accent); transition: transform 160ms var(--ease-out); }
-.stage-range::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 6px; background: var(--accent); }
-.stage-range:active::-webkit-slider-thumb { transform: scale(0.92); }
-@media (max-width: 767px) {
-  .stage-range::-webkit-slider-thumb { width: 40px; height: 40px; margin-top: -16px; }
-}
+/* Control deslizante de «Cómo funciona»: pista fina en ámbar, pulgar rectangular en tinta */
+.stage-range { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; }
+.stage-range::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(to right, var(--accent) var(--fill), var(--border-strong) var(--fill)); } /* taste-skill-ignore: relleno de pista, no decoración */
+.stage-range::-moz-range-track { height: 4px; background: var(--border-strong); }
+.stage-range::-moz-range-progress { height: 4px; background: var(--accent); }
+.stage-range::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 24px; margin-top: -10px; background: var(--text); border: 0; }
+.stage-range::-moz-range-thumb { width: 10px; height: 24px; border: 0; border-radius: 0; background: var(--text); }
 
 /* Cambio de tema: el nuevo se abre en círculo desde el botón */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
@@ -223,3 +219,35 @@ html { scroll-behavior: smooth; }
   from { clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0)); }
   to { clip-path: circle(150vmax at var(--vt-x, 100%) var(--vt-y, 0)); }
 }
+
+/* ----------------------------------------------------------------------------
+   Estilo «portfolio»: geometría recta, mono condensada y barras segmentadas
+---------------------------------------------------------------------------- */
+[class*="rounded"] { border-radius: 0 !important; }
+.skeleton { border-radius: 0; }
+
+h1, h2, .text-display, .text-h2 {
+  font-family: var(--font-mono);
+  font-stretch: 75%;
+  font-weight: 500;
+  letter-spacing: -0.06em;
+}
+h3 { font-family: var(--font-mono); font-stretch: 81%; font-weight: 500; letter-spacing: -0.03em; }
+
+/* Etiquetas de interfaz en mono, como la barra de navegación del portfolio */
+.nav-item, [role="tab"], .text-micro, kbd, .badge {
+  font-family: var(--font-mono);
+  font-stretch: 87%;
+  letter-spacing: -0.01em;
+}
+.nav-item { font-size: 13px; font-weight: 400; }
+[role="tab"] { font-size: 12px; }
+
+/* Barras: bloques de 4px con hueco de 2px (ASCII) */
+.seg {
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px);
+}
+
+/* Paneles: superficie elevada con borde de 1px en vez de sombra y radio */
+.panel { border: 1px solid var(--border); }
