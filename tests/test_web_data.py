@@ -1,6 +1,6 @@
 """Tests de la capa web (futdata.web_data) y de la API Flask. Se saltan sin data/processed/matches.parquet."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -131,7 +131,7 @@ def test_upcoming_model_sums_to_one_and_uses_only_past_matches():
     _require_data()
     from futdata.matches import PROCESSED
     from futdata.models import data
-    from futdata.web_data import SHOWN_MODEL, _model_by_id, elo_forecast, elo_state, upcoming
+    from futdata.web_data import _elo_params, _model_by_id, elo_forecast, elo_state, upcoming
     report = PROCESSED / "model_report.json"
     if not report.is_file() or not _model_by_id():
         pytest.skip("sin informe del modelo")
@@ -139,7 +139,7 @@ def test_upcoming_model_sums_to_one_and_uses_only_past_matches():
         if item["model"] is not None:
             assert abs(sum(item["model"].values()) - 1) < 0.01
 
-    params = json.loads(report.read_text())["elegidos"][SHOWN_MODEL]
+    params = _elo_params()
     history = data.load()
     target = history[history.match_id.isin(_model_by_id().keys())].iloc[-1]
     past = history[history.kickoff < target.kickoff]
@@ -181,5 +181,106 @@ def test_upcoming_market_from_fixtures_csv(tmp_path, monkeypatch):
     for it in picked.values():
         market = by_id[it["espn_id"]]["market"]
         assert market is not None, (it["league"], it["home"], it["away"])
+        assert by_id[it["espn_id"]]["market_source"] == "casas"
         assert abs(sum(market.values()) - 1) < 0.01  # _clean redondea a 3 decimales
         assert np.allclose([market["home"], market["draw"], market["away"]], expected, atol=1e-3)
+
+
+def test_upcoming_polymarket_fallback_without_data(tmp_path, monkeypatch):
+    import pandas as pd
+
+    from futdata import polymarket, web_data
+
+    kickoff = datetime.now(timezone.utc) + timedelta(days=1)
+    monkeypatch.setattr(web_data, "TEAM_NAMES", tmp_path / "team_names.csv")
+    web_data.TEAM_NAMES.touch()
+    monkeypatch.setattr(web_data, "ESPN_SCOREBOARD", tmp_path / "espn")
+    monkeypatch.setattr(web_data, "PROCESSED", tmp_path)
+    monkeypatch.setattr(web_data, "FIXTURES", tmp_path / "fixtures.csv")
+    monkeypatch.setattr(web_data, "_espn_names", lambda: {("SP1", "Club A"): "A", ("SP1", "Club B"): "B"})
+    monkeypatch.setattr(web_data, "_upcoming_state", lambda: None)
+    monkeypatch.setattr(web_data, "_upcoming_scorelines", lambda *_: {})
+    monkeypatch.setattr(polymarket, "OUT", tmp_path / "polymarket")
+    linked = {"league": "SP1", "pm_home": "Alias A", "pm_away": "Alias B", "home": "A", "away": "B"}
+    pd.DataFrame([linked]).to_parquet(tmp_path / "polymarket.parquet")
+
+    path = web_data.ESPN_SCOREBOARD / "SP1" / kickoff.strftime("%Y%m.json")
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"events": [{"id": "123", "date": kickoff.isoformat(), "competitions": [{
+        "status": {"type": {"name": "STATUS_SCHEDULED"}},
+        "competitors": [{"homeAway": "home", "team": {"displayName": "Club A"}},
+                        {"homeAway": "away", "team": {"displayName": "Club B"}}],
+    }]}]}))
+    slug = f"lal-a-b-{kickoff.date()}"
+    event = {"slug": slug, "startTime": kickoff.isoformat(),
+             "teams": [{"ordering": "home", "alias": "Alias A", "abbreviation": "a"},
+                       {"ordering": "away", "alias": "Alias B", "abbreviation": "b"}],
+             "markets": [{"slug": f"{slug}-{label}", "outcomes": '["No", "Yes"]',
+                          "outcomePrices": json.dumps([1 - p, p])}
+                         for label, p in zip(("a", "draw", "b"), (0.51, 0.25, 0.25))]}
+    path = polymarket.OUT / "open" / "SP1.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps([event]))
+    match, = web_data.upcoming(2)
+    assert match["market_source"] == "polymarket"
+    assert match["market"] == pytest.approx({"home": 0.51 / 1.01, "draw": 0.25 / 1.01, "away": 0.25 / 1.01},
+                                            abs=0.001)
+
+    pd.DataFrame([{"Div": "SP1", "Date": pd.Timestamp(kickoff).tz_convert("Europe/London").strftime("%d/%m/%Y"),
+                   "HomeTeam": "A", "AwayTeam": "B", "AvgH": 2, "AvgD": 3, "AvgA": 4}]).to_csv(
+        web_data.FIXTURES, index=False)
+    match, = web_data.upcoming(2)
+    assert match["market_source"] == "casas"
+    web_data.FIXTURES.unlink()
+
+    event["markets"][0]["outcomePrices"] = '["0.40", "0.60"]'
+    path.write_text(json.dumps([event]))
+    match, = web_data.upcoming(2)
+    assert match["market"] is None and match["market_source"] is None
+
+
+def test_new_endpoints_404_without_artifacts(tmp_path, monkeypatch):
+    from futdata import web_data
+    from futdata.api import app
+    from futdata.models import explain
+
+    monkeypatch.setattr(web_data, "PROCESSED", tmp_path)
+    web_data._upcoming_state.cache_clear()
+    explain._explanation.cache_clear()
+    try:
+        client = app.test_client()
+        for endpoint in ("/api/model/explain", "/api/leagues/SP1/projection", "/api/leagues/ZZ/projection"):
+            response = client.get(endpoint)
+            assert response.status_code == 404
+            assert response.get_json()["error"] == "not_found"
+        (tmp_path / "season_sim.json").write_text('{"leagues":{"SP1":{"remaining":25}}}')
+        assert client.get("/api/leagues/SP1/projection").get_json() == {"remaining": 25}
+        assert client.get("/api/leagues/ZZ/projection").status_code == 404
+    finally:
+        web_data._upcoming_state.cache_clear()
+        explain._explanation.cache_clear()
+
+
+def test_match_detail_uses_optional_scorelines(tmp_path, monkeypatch):
+    import pandas as pd
+
+    from futdata import web_data
+    from futdata.api import app
+
+    monkeypatch.setattr(web_data, "PROCESSED", tmp_path)
+    rec = {"match_id": "m1", "pitch_dir": None, "league": "SP1", "season": 2025,
+           "kickoff": "2025-10-01T15:00:00+00:00", "home": "A", "away": "B", "home_goals": 2, "away_goals": 1,
+           "home_xg": None, "away_xg": None, "mkt_home": None, "mkt_draw": None, "mkt_away": None,
+           "has_heatmaps": False}
+    monkeypatch.setattr(web_data, "_base_by_id", lambda: {"m1": rec})
+    monkeypatch.setattr(web_data, "_feature_by_id", dict)
+    monkeypatch.setattr(web_data, "_stats_by_key", dict)
+    monkeypatch.setattr(web_data, "_last_results", lambda *_: [])
+    monkeypatch.setattr(web_data, "_model_by_id", dict)
+    client = app.test_client()
+    assert client.get("/api/matches/m1").get_json()["scorelines"] is None
+
+    (tmp_path / "model_report.json").write_text('{"elegidos":{"Dixon-Coles xG/goles":{"rho":-0.1}}}')
+    cols = ["match_id", "Dixon-Coles xG/goles|lam_home", "Dixon-Coles xG/goles|lam_away"]
+    pd.DataFrame([("m1", 1.6, 1.1)], columns=cols).to_parquet(tmp_path / "model_predictions.parquet")
+    assert client.get("/api/matches/m1").get_json()["scorelines"]["lam_home"] == 1.6

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, m } from 'motion/react'
 import {
   CalendarDays,
   ChevronRight,
@@ -13,13 +13,14 @@ import {
   Sun,
   Trophy,
 } from 'lucide-react'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { api, useApi, type Meta } from '../lib/api'
 import { LEAGUE_ORDER, LEAGUES, date } from '../lib/format'
 import { useTheme } from '../lib/theme'
-import { CommandMenu } from './command'
 import { cx, Kbd, Logo } from './ui'
+
+const CommandMenu = lazy(() => import("./command").then((module) => ({ default: module.CommandMenu })))
 
 /* ---------------------------------------------------------------- migas de pan */
 
@@ -46,7 +47,7 @@ function NavItem({ to, icon, label, collapsed, end }: { to: string; icon: ReactN
       title={collapsed ? label : undefined}
       className={({ isActive }) =>
         cx(
-          'group relative flex h-10 items-center gap-3 rounded-ctl px-2.5 text-[15px] font-medium transition-[color,background-color,transform] duration-[120ms] active:scale-[0.98]',
+          'nav-item group relative flex h-10 items-center gap-3 px-2.5 transition-[color,background-color,transform] duration-[120ms] active:scale-[0.98]',
           isActive ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg',
         )
       }
@@ -55,19 +56,27 @@ function NavItem({ to, icon, label, collapsed, end }: { to: string; icon: ReactN
         <>
           {/* Un solo indicador que se desliza entre secciones en vez de aparecer y desaparecer */}
           {isActive && (
-            <motion.span
+            <m.span
               layoutId="nav-active"
               className="absolute inset-0 rounded-ctl bg-surface-3"
               transition={{ type: 'spring', bounce: 0.12, duration: 0.38 }}
             >
               <span className="absolute top-2 bottom-2 left-0 w-[2px] rounded-full bg-accent" />
-            </motion.span>
+            </m.span>
           )}
           <span className="relative grid size-5 shrink-0 place-items-center">{icon}</span>
           {!collapsed && <span className="relative truncate">{label}</span>}
         </>
       )}
     </NavLink>
+  )
+}
+
+function NavGroup({ label, collapsed }: { label: string; collapsed: boolean }) {
+  return (
+    <div className="mx-2 mt-3 border-t border-line pt-2">
+      <span className={cx("text-caption text-muted", collapsed && "sr-only")}>{label}</span>
+    </div>
   )
 }
 
@@ -89,14 +98,9 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-        <NavItem to="/hoy" icon={<CalendarDays size={18} strokeWidth={1.6} />} label="Hoy" collapsed={collapsed} />
+        <NavItem to="/hoy" icon={<CalendarDays size={18} strokeWidth={1.6} />} label="Jornada" collapsed={collapsed} />
         <NavItem to="/partidos" icon={<ListOrdered size={18} strokeWidth={1.6} />} label="Partidos" collapsed={collapsed} />
-        <NavItem to="/estilos" icon={<Orbit size={18} strokeWidth={1.6} />} label="Estilos" collapsed={collapsed} />
-        <NavItem to="/jugadores" icon={<UserRound size={18} strokeWidth={1.6} />} label="Jugadores" collapsed={collapsed} />
-        <NavItem to="/modelo" icon={<FlaskConical size={18} strokeWidth={1.6} />} label="Modelo" collapsed={collapsed} />
-
-        <div className={cx('mt-6 mb-1.5 px-2.5 text-[13px] text-subtle', collapsed && 'sr-only')}>Ligas</div>
-        {collapsed && <div className="mx-auto my-2 h-px w-6 bg-line" />}
+        <NavGroup label="Ligas" collapsed={collapsed} />
         {LEAGUE_ORDER.map((code) => (
           <NavItem
             key={code}
@@ -113,9 +117,12 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
           />
         ))}
 
-        <div className="mt-auto pt-4">
-          <NavItem to="/datos" icon={<Database size={18} strokeWidth={1.6} />} label="Datos" collapsed={collapsed} />
-        </div>
+        <NavGroup label="Análisis" collapsed={collapsed} />
+        <NavItem to="/estilos" icon={<Orbit size={18} strokeWidth={1.6} />} label="Estilos" collapsed={collapsed} />
+        <NavItem to="/jugadores" icon={<UserRound size={18} strokeWidth={1.6} />} label="Jugadores" collapsed={collapsed} />
+        <NavGroup label="Sistema" collapsed={collapsed} />
+        <NavItem to="/modelo" icon={<FlaskConical size={18} strokeWidth={1.6} />} label="Modelo" collapsed={collapsed} />
+        <NavItem to="/datos" icon={<Database size={18} strokeWidth={1.6} />} label="Datos" collapsed={collapsed} />
       </nav>
 
       <div className={cx('flex items-center border-t border-line p-3', collapsed ? 'justify-center' : 'justify-between')}>
@@ -161,6 +168,7 @@ function Topbar({ crumbs, onSearch }: { crumbs: Crumb[]; onSearch: () => void })
       <div className="ml-auto flex items-center gap-2">
         <button
           onClick={onSearch}
+          aria-label="Buscar equipo o partido"
           className="flex h-10 items-center gap-2.5 rounded-ctl bg-surface-1 pl-3.5 pr-2 text-[15px] text-muted transition-[color,background-color,transform] hover:bg-surface-3 hover:text-fg active:scale-[0.98]"
         >
           <Search size={17} strokeWidth={1.7} />
@@ -177,7 +185,7 @@ function Topbar({ crumbs, onSearch }: { crumbs: Crumb[]; onSearch: () => void })
           title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
         >
           <AnimatePresence mode="wait" initial={false}>
-            <motion.span
+            <m.span
               key={theme}
               initial={{ opacity: 0, rotate: -30, scale: 0.8 }}
               animate={{ opacity: 1, rotate: 0, scale: 1 }}
@@ -186,7 +194,7 @@ function Topbar({ crumbs, onSearch }: { crumbs: Crumb[]; onSearch: () => void })
               className="grid place-items-center"
             >
               {theme === 'dark' ? <Sun size={18} strokeWidth={1.6} /> : <Moon size={18} strokeWidth={1.6} />}
-            </motion.span>
+            </m.span>
           </AnimatePresence>
         </button>
       </div>
@@ -198,7 +206,7 @@ function Topbar({ crumbs, onSearch }: { crumbs: Crumb[]; onSearch: () => void })
 
 function MobileNav() {
   const items = [
-    { to: '/hoy', label: 'Hoy', icon: <CalendarDays size={18} strokeWidth={1.6} />, end: true },
+    { to: '/hoy', label: 'Jornada', icon: <CalendarDays size={18} strokeWidth={1.6} />, end: true },
     { to: '/partidos', label: 'Partidos', icon: <ListOrdered size={18} strokeWidth={1.6} /> },
     { to: '/ligas/SP1', label: 'Ligas', icon: <Trophy size={18} strokeWidth={1.6} /> },
     { to: '/modelo', label: 'Modelo', icon: <FlaskConical size={18} strokeWidth={1.6} /> },
@@ -214,7 +222,7 @@ function MobileNav() {
         >
           {({ isActive }) => (
             <>
-              {isActive && <motion.span layoutId="mnav-active" className="absolute top-0 h-[2px] w-8 rounded-full bg-accent" transition={{ type: 'spring', bounce: 0.15, duration: 0.4 }} />}
+              {isActive && <m.span layoutId="mnav-active" className="absolute top-0 h-[2px] w-8 rounded-full bg-accent" transition={{ type: 'spring', bounce: 0.15, duration: 0.4 }} />}
               {i.icon}
               {i.label}
             </>
@@ -237,6 +245,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   })
   const [searchOpen, setSearchOpen] = useState(false)
+  const [searchRequested, setSearchRequested] = useState(false)
+  const openSearch = () => {
+    setSearchRequested(true)
+    setSearchOpen(true)
+  }
   const location = useLocation()
 
   useEffect(() => {
@@ -252,9 +265,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       const typing = (e.target as HTMLElement)?.closest('input, textarea, [contenteditable]')
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setSearchRequested(true)
         setSearchOpen((o) => !o)
       } else if (!typing && e.key === '/') {
         e.preventDefault()
+        setSearchRequested(true)
         setSearchOpen(true)
       } else if (!typing && e.key === '[') {
         setCollapsed((c) => !c)
@@ -273,12 +288,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh">
         <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
         <div className="relative flex min-w-0 flex-1 flex-col">
-          <Topbar crumbs={crumbs} onSearch={() => setSearchOpen(true)} />
+          <Topbar crumbs={crumbs} onSearch={openSearch} />
           <main className="relative isolate w-full max-w-[1320px] flex-1 px-4 pt-6 pb-24 md:px-8 md:pt-8 md:pb-16">{children}</main>
         </div>
       </div>
       <MobileNav />
-      <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
+      {searchRequested && <Suspense fallback={null}><CommandMenu open={searchOpen} onOpenChange={setSearchOpen} /></Suspense>}
     </CrumbCtx.Provider>
   )
 }
@@ -289,14 +304,14 @@ export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: Re
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="mask-line text-display font-semibold">
-          <motion.span className="block" initial={{ y: '100%' }} animate={{ y: 0 }} transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}>
+          <m.span className="block" initial={{ y: '100%' }} animate={{ y: 0 }} transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}>
             {title}
-          </motion.span>
+          </m.span>
         </h1>
         {sub && (
-          <motion.div className="mt-1.5 text-body text-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.12 }}>
+          <m.div className="mt-1.5 text-body text-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.12 }}>
             {sub}
-          </motion.div>
+          </m.div>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

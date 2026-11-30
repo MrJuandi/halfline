@@ -10,3 +10,4 @@ pytest>=8
 websockets>=13
 psutil>=5.9
 zstandard>=0.22
+pyarrow>=15

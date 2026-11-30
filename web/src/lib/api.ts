@@ -80,6 +80,15 @@ export type TeamForm = {
   form: { xg_for: number | null; xg_against: number | null; goals_for: number | null; goals_against: number | null; points: number | null }
   last5: Outcome[]
 }
+export type Scorelines = {
+  lam_home: number
+  lam_away: number
+  /** matrix 6x6: filas = goles del local 0..5, columnas = goles del visitante 0..5 */
+  matrix: number[][]
+  over25: number
+  btts: number
+  top: { score: string; p: number }[]
+}
 export type MatchDetail = {
   match: MatchSummary
   pre_match: {
@@ -101,6 +110,7 @@ export type MatchDetail = {
     players: { name: string; number: string | number | null; side: Side; actions: number; cells: Cells }[]
   } | null
   advanced: Record<Side, Record<string, number | null>> | null
+  scorelines: Scorelines | null
 }
 
 export type TeamPage = {
@@ -118,11 +128,63 @@ export type Upcoming = {
   home: string
   away: string
   espn_id: string
+  match_id?: string | null
   market: Probs | null
+  market_source: 'casas' | 'polymarket' | null
   model: Probs | null
+  scorelines: Scorelines | null
+}
+
+export type Projection = {
+  season: number
+  played: number
+  remaining: number
+  zones: { key: 'title' | 'ucl' | 'rel' | 'playoff'; label: string; from: number; to: number }[]
+  teams: {
+    team: string
+    points_now: number
+    played: number
+    xpts_final: number
+    points_p10: number
+    points_p90: number
+    p: { title: number; ucl: number; rel: number; playoff?: number }
+    positions: number[]
+  }[]
+}
+
+export type ModelExplain = {
+  params: { k: number; home: number; start_new: number; xg_weight: number; value_weight: number }
+  curve: { r: number; home: number; draw: number; away: number }[]
+  ratings: Record<LeagueCode, { team: string; rating: number }[]>
+  squad: {
+    league: LeagueCode
+    season: number
+    slope: number
+    intercept: number
+    teams: { team: string; value_m: number; rating: number | null; promoted: boolean; start: number | null }[]
+  }[]
+  example: {
+    match_id: string | null
+    home: string
+    away: string
+    kickoff: string
+    rating_home: number
+    rating_away: number
+    r: number
+    model: Probs
+    market: Probs | null
+  } | null
 }
 
 /* ---------------------------------------------------------------- fetch con caché */
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
 
 const cache = new Map<string, unknown>()
 const inflight = new Map<string, Promise<unknown>>()
@@ -134,7 +196,7 @@ export function fetchJson<T>(path: string): Promise<T> {
       path,
       fetch(path)
         .then(async (r) => {
-          if (!r.ok) throw new Error(r.status === 404 ? 'No encontrado' : `Error ${r.status} al pedir ${path}`)
+          if (!r.ok) throw new ApiError(r.status, r.status === 404 ? 'No encontrado' : `Error ${r.status} al pedir ${path}`)
           const data = await r.json()
           cache.set(path, data)
           return data
@@ -198,10 +260,45 @@ export function useApi<T>(path: string | null): Loadable<T> {
   return state
 }
 
+export type FixtureLoadable<T> = Loadable<T> & { isFixture: boolean }
+
+export function useApiWithFixture<T>(path: string | null, loadFixture?: () => Promise<T>): FixtureLoadable<T> {
+  const [result, setResult] = useState<{ path: string; state: FixtureLoadable<T> }>()
+  useEffect(() => {
+    if (!path || cache.has(path)) return
+    let active = true
+    const update = (data: T | undefined, isFixture = false, error: string | null = null) => {
+      if (active) setResult({ path, state: { data, error, loading: false, isFixture } })
+    }
+    fetchJson<T>(path).then((data) => update(data)).catch(async (error: unknown) => {
+      if (!active) return
+      if (error instanceof ApiError && error.status === 404) {
+        if (!import.meta.env.DEV || !loadFixture) {
+          update(undefined)
+          return
+        }
+        try {
+          update(await loadFixture(), true)
+        } catch (fixtureError) {
+          update(undefined, false, fixtureError instanceof Error ? fixtureError.message : "Error al cargar el ejemplo")
+        }
+      } else {
+        update(undefined, false, error instanceof Error ? error.message : "Error al cargar datos")
+      }
+    })
+    return () => { active = false }
+  }, [path, loadFixture])
+
+  if (path && cache.has(path)) return { data: cache.get(path) as T, error: null, loading: false, isFixture: false }
+  if (result && result.path === path) return result.state
+  return { data: undefined, error: null, loading: !!path, isFixture: false }
+}
+
 export const api = {
   meta: '/api/meta',
   teams: '/api/teams',
   table: (league: string, season: number) => `/api/leagues/${league}/table?season=${season}`,
+  projection: (league: string) => `/api/leagues/${league}/projection`,
   matches: (q: { league?: string; season?: number; team?: string; limit?: number }) => {
     const p = new URLSearchParams()
     Object.entries(q).forEach(([k, v]) => v !== undefined && v !== '' && p.set(k, String(v)))
@@ -212,6 +309,7 @@ export const api = {
     `/api/teams/${league}/${encodeURIComponent(team)}${season ? `?season=${season}` : ''}`,
   markets: '/api/markets',
   model: '/api/model',
+  modelExplain: '/api/model/explain',
   upcoming: (days = 21) => `/api/upcoming?days=${days}`,
   styles: '/api/styles',
 }

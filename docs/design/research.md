@@ -1,5 +1,7 @@
 # Guía de diseño del frontend: analítica 1X2 frente al mercado
 
+> **Actualización (30/11/2026):** el sistema visual vigente es el «estilo portfolio» de `web/src/index.css`: fondo índigo casi negro, tinta crema, acento ámbar (escala inferno), local cian y visitante naranja, titulares y cifras en Martian Mono condensada, esquinas rectas, bordes de 1 px y barras segmentadas. Los colores y la tipografía que se citan abajo (acento verde, Geist en titulares) quedan sustituidos; los principios siguen vigentes.
+
 Objetivo: una herramienta de análisis con el nivel de acabado de Linear, Vercel o Stripe. No queremos una landing page de apuestas. El producto es el dato: probabilidad del modelo frente a probabilidad implícita del mercado, y la evidencia que la sostiene (xG, forma, Elo, momentum).
 
 ---

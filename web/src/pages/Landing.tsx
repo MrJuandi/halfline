@@ -232,12 +232,10 @@ function PredictionMarkets() {
       <div className={cx(WRAP, 'grid gap-14 lg:grid-cols-[5fr_7fr] lg:gap-20')}>
         <div>
           <Rise>
-            <h2 className={H2}>Polymarket cobra menos.</h2>
+            <h2 className={H2}>Todos se llevan su parte.</h2>
           </Rise>
           <Rise i={1} className={cx(LEAD, 'mt-8 max-w-[38ch]')}>
-            {m
-              ? `En los mismos ${int(m.n)} partidos, las probabilidades de las casas suman de media un ${pct(1 + m.books.mean, 1)}. Las de Polymarket, un ${pct(1 + m.polymarket.mean, 1)}: su comisión no va dentro del precio, se paga aparte al comprar.`
-              : 'Las casas meten su margen dentro de la cuota. Polymarket cobra una comisión aparte al comprar, y es menor.'}
+            {`Las casas meten su margen en la cuota${m ? `: de media, sus probabilidades suman un ${pct(1 + m.books.mean, 1)}` : ''}. Los mercados de predicción como Polymarket lo cobran de otra forma, con la diferencia entre comprar y vender y una comisión, pero también se quedan un porcentaje. Para ganar, hay que superar ese porcentaje.`}
           </Rise>
           <Rise i={2} className="mt-6 max-w-[42ch] text-[16px] leading-[1.6] text-muted">
             Y aciertan lo mismo. Ningún modelo propio les gana todavía: lo decimos porque es lo que dicen los datos, y porque saberlo es el punto de partida.
@@ -505,7 +503,7 @@ function Footer() {
       <div className={cx(WRAP, 'grid gap-2 text-[16px] md:grid-cols-[1fr_auto_1fr] md:items-baseline md:gap-6')}>
         <span className="text-muted">Halfline · Probabilidades 1X2 frente al mercado</span>
         <nav className="flex flex-wrap gap-6">
-          <Link to="/hoy" className="hover:text-accent">Hoy</Link>
+          <Link to="/hoy" className="hover:text-accent">Jornada</Link>
           <Link to="/modelo" className="hover:text-accent">Modelo</Link>
           <Link to="/datos" className="hover:text-accent">Datos</Link>
         </nav>

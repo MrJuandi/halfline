@@ -23,29 +23,30 @@
 
 ---
 
-Before each match, Halfline estimates the probability of a home win, a draw and an away win. It removes the margin from the odds to get the probability implied by the market, and compares it with its own models: xG-adjusted Elo, Dixon-Coles and meta-models. Everything is evaluated out of sample.
+Before each match, Halfline estimates the probability of a home win, a draw and an away win. It removes the margin from the odds to get the probability implied by the market, and compares it with its own models: Elo with squad value (xG-adjusted), Dixon-Coles and meta-models. Everything is evaluated out of sample.
 
 The app interface and the technical notes in `docs/` are in Spanish.
 
 ## Features
 
-- **Matchday:** upcoming matches with the model's probability next to the margin-free market probability.
-- **Match sheet:** shot map with xG, xG race, momentum, line-ups, heat maps and advanced statistics.
-- **Leagues and teams:** table with expected goals (xG) and expected points (xPts), recent form, Elo and underlying performance.
-- **Players and styles:** role profiles with per-90 percentiles, similar players and a playing-style map.
-- **Model evaluation:** log-loss, Brier and RPS by league, calibration and simulated returns with confidence intervals.
+- **Matchday:** a 14-day calendar of upcoming matches with the model's probability; the market (bookmakers or, as a fallback, Polymarket) is shown as aligned bars with a one-line summary of where they differ, plus the most likely scorelines.
+- **Match sheet:** scoreline probabilities (Dixon-Coles), shot map with xG, xG race, momentum, line-ups, heat maps and advanced statistics.
+- **Leagues and teams:** table with expected goals (xG) and expected points (xPts), recent form, Elo and underlying performance, and a season projection (10,000 simulations: title, Champions League and relegation odds).
+- **Players and styles:** a map of nine player roles and team playing styles, role profiles with per-90 percentiles and similar players.
+- **Model:** a visual walkthrough of how the rating becomes a probability; log-loss, Brier and RPS by league, calibration and simulated returns with confidence intervals.
 - **Markets:** each bookmaker's margin, market biases and a comparison with Polymarket.
 
 ## Results
 
-Out-of-sample test: 2025/26 and 2026/27 seasons, 2,049 matches. Lower is better.
+Out-of-sample test: 2025/26 and 2026/27 seasons, about 2,300 matches. Lower is better.
 
 | Model | Log-loss |
 |---|---|
-| Closing market (margin removed) | 0.975 |
-| Pre-closing market (margin removed) | 0.976 |
-| xG-adjusted Elo | 0.993 |
-| Historical frequencies | 1.071 |
+| Closing market (margin removed) | 0.9694 |
+| Pre-closing market (margin removed) | 0.9705 |
+| Elo + squad value | 0.9856 |
+| xG-adjusted Elo | 0.9871 |
+| Historical frequencies | 1.0692 |
 
 The market is still ahead of the models. Details are in [`docs/modelos.md`](docs/modelos.md) and [`docs/sesgos_mercado.md`](docs/sesgos_mercado.md) (Spanish).
 
@@ -80,9 +81,11 @@ Data (not versioned):
 
 ```bash
 python -m futdata download          # raw sources: football_data, espn, understat, transfermarkt, pitchapi
-python -m futdata.polymarket        # Polymarket prices
+python -m futdata.polymarket        # Polymarket price history
+python -m futdata.polymarket open   # open Polymarket markets for the matchday
 python -m futdata.features          # feature table
 python -m futdata.models.evaluate   # training and evaluation
+python -m futdata.models.simulate   # season projection
 ```
 
 PitchAPI needs a key in `.env`:
@@ -108,10 +111,12 @@ python -m pytest
 | Endpoint | Description |
 |---|---|
 | `GET /api/meta` | Data coverage and date |
-| `GET /api/upcoming?days=` | Upcoming matches with probabilities |
+| `GET /api/upcoming?days=` | Upcoming matches with probabilities, scorelines and market source |
 | `GET /api/matches?league=&season=&team=&limit=` | Played matches |
-| `GET /api/matches/<match_id>` | Full match sheet |
+| `GET /api/matches/<match_id>` | Full match sheet with predicted scorelines |
 | `GET /api/leagues/<league>/table?season=` | Table with xG and xPts |
+| `GET /api/leagues/<league>/projection` | Season projection and zone probabilities |
+| `GET /api/model/explain` | Elo parameters, rating-to-probability curve, ratings and an example |
 | `GET /api/teams/<league>/<team>?season=` | Team page |
 | `GET /api/teams` | Available teams |
 
