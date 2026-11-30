@@ -532,7 +532,7 @@ export default function Landing() {
   }, [])
 
   return (
-    <div className="theme-dark min-h-dvh overflow-x-clip">
+    <div className="min-h-dvh overflow-x-clip bg-bg text-fg">
       <TopNav />
       <main>
         <Hero d={d} onNext={() => setPick((p) => p + 1)} />
