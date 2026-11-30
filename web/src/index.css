@@ -78,7 +78,7 @@
   --shadow-float: 0 12px 32px rgb(0 0 0 / 0.12);
 }
 
-@theme {
+@theme inline {
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Martian Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
