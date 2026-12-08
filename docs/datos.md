@@ -1,7 +1,7 @@
 # Inventario de datos
 
 Alcance: LaLiga (SP1), Premier League (E0), Serie A (I1), Bundesliga (D1) y Ligue 1 (F1), temporadas 2021/22 a la actual.
-Polymarket queda fuera del primer alcance.
+Polymarket se añadió después (2025/26 en adelante): `futdata/polymarket.py` y, para el libro de órdenes en directo, `futdata/polymarket_live.py` en una VM (`deploy/`). Los resultados están en `docs/modelos.md` (secciones 7 y 10).
 
 Todo lo descargado se guarda sin transformar en `data/raw/<fuente>/` y cada petición queda registrada en `data/raw/_manifest.jsonl`.
 Descarga: `python -m futdata download`. Estado y última fecha disponible: `python -m futdata status`.
@@ -13,6 +13,7 @@ Descarga: `python -m futdata download`. Estado y última fecha disponible: `pyth
 | Football-Data.co.uk | Resultado y descanso; tiros, tiros a puerta, córners, faltas, tarjetas; árbitro (solo Premier); cuotas 1X2 pre-cierre y cierre, más/menos 2,5, hándicap asiático; próximos partidos con cuotas (`fixtures.csv`) | partido | 2021/22 → hoy | Varias veces por semana |
 | ESPN (API no oficial) | Posesión, pases y precisión, centros, balones largos, entradas, intercepciones, despejes, paradas, fueras de juego, tiros bloqueados; alineaciones, formación, titulares y suplentes; estadísticas básicas por jugador; eventos con minuto (goles, tarjetas, cambios); narración | partido, jugador, evento | 2021/22 → hoy | Tras cada partido |
 | PitchAPI (clave gratuita en `.env`) | Tiros con coordenadas, **xG**, xGOT, situación y tipo; estadísticas de equipo (xG, xG sin penaltis, grandes ocasiones, duelos, regates, toques en el área…); estadísticas por jugador (nota, duelos, recuperaciones, xA…); alineaciones, eventos, momentum. Desde 2024/25 (Premier desde 2021/22): **mapas de calor**, xT, VAEP, redes de pase | partido, jugador, tiro | 2021/22 → hoy | Tras cada partido. Sin términos de uso publicados; proveedor original no declarado |
+| Polymarket (APIs públicas Gamma y CLOB) | Mercados 1X2 por partido: precio horario, volumen y comisiones; mercados abiertos de la jornada | partido | 2025/26 → hoy | Bajo demanda (`python -m futdata.polymarket`) |
 | Transfermarkt (dataset dcaribou) | Valores de mercado con fecha, jugadores, clubes, traspasos, apariciones, alineaciones | jugador, club | ~2012 → 6/7/2026 | **Congelado** a 6/7/2026 |
 
 Avisos de la propia Football-Data:
