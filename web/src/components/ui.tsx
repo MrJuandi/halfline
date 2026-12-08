@@ -201,7 +201,10 @@ export function ErrorState({ message, hint }: { message: string; hint?: string }
     <div className="rounded-panel bg-surface-1 px-6 py-10">
       <p className="text-[18px] font-semibold tracking-[-0.01em]">{message}</p>
       <p className="mt-1 max-w-prose text-muted">
-        {hint ?? 'Comprueba que la API de datos está en marcha con python -m futdata.api y recarga la página.'}
+        {hint ??
+          (import.meta.env.VITE_STATIC === '1'
+            ? 'Recarga la página en unos segundos.'
+            : 'Comprueba que la API de datos está en marcha con python -m futdata.api y recarga la página.')}
       </p>
     </div>
   )

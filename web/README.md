@@ -9,3 +9,5 @@ npm run build
 ```
 
 El sistema visual está en `src/index.css` y la guía de diseño en `../docs/design/research.md`.
+
+Con `VITE_STATIC=1` (y `BASE_PATH=/halfline/`) no llama a la API: lee los JSON que exporta `scripts/export_static.py`. Es el modo que publica `../scripts/deploy_pages.sh` en GitHub Pages.

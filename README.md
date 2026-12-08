@@ -60,11 +60,17 @@ futdata/             Ingestion, cleaning, features, models and API
 ├── pitchapi         Shots with coordinates, momentum and heat maps
 ├── transfermarkt    Squad market values
 ├── polymarket       Prediction-market prices
+├── matches          Master match table joining every source
+├── team_stats       Per-team, per-match statistics
 ├── features         Pre-match features, without information leakage
-├── models/          Elo, goals, margin removal, evaluation and biases
+├── styles           Team playing styles (PCA + clusters)
+├── player_styles    Player roles and per-90 profiles
+├── models/          Elo, goals, margin removal, evaluation, biases and season projection
 └── api              Read-only Flask API
 web/                 React + TypeScript + Vite frontend
 tests/               pytest tests
+scripts/             Local development and GitHub Pages deploy
+deploy/              VM that records the live Polymarket order book
 docs/                Technical notes on data, models and design
 ```
 
@@ -81,11 +87,17 @@ Data (not versioned):
 
 ```bash
 python -m futdata download          # raw sources: football_data, espn, understat, transfermarkt, pitchapi
+python -m futdata.matches           # master match table
+python -m futdata.team_stats        # per-team match statistics
 python -m futdata.polymarket        # Polymarket price history
 python -m futdata.polymarket open   # open Polymarket markets for the matchday
 python -m futdata.features          # feature table
 python -m futdata.models.evaluate   # training and evaluation
 python -m futdata.models.simulate   # season projection
+python -m futdata.styles            # team playing styles
+python -m futdata.player_seasons    # player seasons
+python -m futdata.player_styles     # player roles and profiles
+python -m futdata.crests            # team crests and colours
 ```
 
 PitchAPI needs a key in `.env`:
@@ -128,6 +140,13 @@ Pages has no server, so the published site is a snapshot of the local data at th
 | `GET /api/model/explain` | Elo parameters, rating-to-probability curve, ratings and an example |
 | `GET /api/teams/<league>/<team>?season=` | Team page |
 | `GET /api/teams` | Available teams |
+| `GET /api/analysis/<league>/<team>?season=` | Team analysis: squad, formations, shots and style |
+| `GET /api/styles` | Team playing-style map |
+| `GET /api/players?season=&league=` | Player role map (`season=now` for the last 900 minutes) |
+| `GET /api/players/<player_id>?season=` | Player profile with per-90 percentiles and similar players |
+| `GET /api/model` | Out-of-sample evaluation: metrics, calibration and simulated returns |
+| `GET /api/markets` | Bookmakers compared with Polymarket |
+| `GET /api/crests/<file>` | Team crest images |
 
 ## Stack
 

@@ -26,7 +26,7 @@ function NotFound() {
 /** Las páginas necesitan /api/meta (nombres completos y escudos) antes de pintarse. */
 function MetaGate({ children }: { children: React.ReactNode }) {
   const { data, error } = useApi<Meta>(api.meta)
-  if (error) return <ErrorState message="No se pudo conectar con la API de datos." />
+  if (error) return <ErrorState message="No se pudieron cargar los datos." />
   if (!data) return <Skeleton className="h-96 w-full" />
   return <>{children}</>
 }

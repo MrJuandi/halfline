@@ -1,13 +1,7 @@
 """API HTTP de solo lectura sobre los datos procesados. Toda la lógica está en futdata.web_data.
 
-Endpoints (bajo /api):
-  GET /api/meta
-  GET /api/teams
-  GET /api/leagues/<league>/table?season=
-  GET /api/matches?league=&season=&team=&limit=
-  GET /api/matches/<match_id>
-  GET /api/teams/<league>/<team>?season=
-  GET /api/upcoming?days=
+Endpoints: ver la tabla del README. Para GitHub Pages, scripts/export_static.py guarda todas las
+respuestas como JSON estáticos.
 
 Uso:  python -m futdata.api      (sirve en 127.0.0.1:8000, sin debug)
 """

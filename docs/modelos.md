@@ -2,6 +2,8 @@
 
 Fecha: 14/10/2026. Complementa `docs/datos.md`.
 
+> **Estado actual.** Este documento es un cuaderno: cada sección lleva su fecha y sus cifras son las del conjunto de test de ese día. Con los datos hasta el 23/11/2026 el test 2025/26–2026/27 tiene 2.300 partidos y el log-loss 1X2 queda así: mercado de cierre 0,9694, mercado pre-cierre 0,9705, **Elo + plantilla (modelo de la web) 0,9856**, Elo ajustado con xG 0,9871, Dixon-Coles xG/goles 0,9901 y frecuencias 1,0692. Fuente: `data/processed/model_report.json` (`python -m futdata.models.evaluate`).
+
 ## 0. Punto de partida
 
 Conjunto de test: 2025/26 y 2026/27 (2.049 partidos), entrenamiento 2022/23–2024/25. Log-loss 1X2:
