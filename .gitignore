@@ -6,10 +6,11 @@ __pycache__/
 
 # Datos y secretos (no se publican)
 data/
+/data
 .env
 
 # Frontend
-web/node_modules/
+web/node_modules
 web/dist/
 
 # Herramientas locales

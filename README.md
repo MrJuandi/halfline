@@ -19,7 +19,7 @@
   <img src="docs/assets/app.jpg" width="800" alt="Halfline matchday view with model probabilities">
 </p>
 
-<p align="center"><a href="https://juandiegodiaz.vercel.app/work/halfline">Case study and demo</a></p>
+<p align="center"><a href="https://mrjuandi.github.io/halfline/">Live site</a> · <a href="https://juandiegodiaz.vercel.app/work/halfline">Case study</a></p>
 
 ---
 
@@ -105,6 +105,15 @@ Tests:
 ```bash
 python -m pytest
 ```
+
+Publishing (GitHub Pages, [mrjuandi.github.io/halfline](https://mrjuandi.github.io/halfline/)):
+
+```bash
+./scripts/deploy_pages.sh           # export every API response to static JSON, build and push to gh-pages
+./scripts/deploy_pages.sh --dry-run # build into web/dist without publishing
+```
+
+Pages has no server, so the published site is a snapshot of the local data at the time of the deploy (about 23,000 JSON files, ~340 MB). Run it again after updating the data.
 
 ## API
 

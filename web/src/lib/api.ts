@@ -189,12 +189,26 @@ export class ApiError extends Error {
 const cache = new Map<string, unknown>()
 const inflight = new Map<string, Promise<unknown>>()
 
+/**
+ * Con VITE_STATIC=1 (GitHub Pages) no hay API: cada respuesta es un JSON exportado por
+ * scripts/export_static.py. Misma traducción que static_path() allí:
+ * /api/teams/E0/Arsenal?season=2025 -> <base>api/teams/E0/Arsenal/season-2025.json
+ */
+export function staticUrl(path: string): string {
+  const url = new URL(path, 'http://x')
+  const query = [...url.searchParams].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}-${v}`).join('_')
+  const segments = url.pathname.split('/').filter(Boolean).map((s) => encodeURIComponent(decodeURIComponent(s)))
+  return `${import.meta.env.BASE_URL}${segments.join('/')}/${encodeURIComponent(query || 'index')}.json`
+}
+
+const resolve = (path: string) => (import.meta.env.VITE_STATIC === '1' ? staticUrl(path) : path)
+
 export function fetchJson<T>(path: string): Promise<T> {
   if (cache.has(path)) return Promise.resolve(cache.get(path) as T)
   if (!inflight.has(path)) {
     inflight.set(
       path,
-      fetch(path)
+      fetch(resolve(path))
         .then(async (r) => {
           if (!r.ok) throw new ApiError(r.status, r.status === 404 ? 'No encontrado' : `Error ${r.status} al pedir ${path}`)
           const data = await r.json()

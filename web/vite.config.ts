@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 
 // La API de datos (python -m futdata.api) escucha en 127.0.0.1:8000; API_PORT lo cambia.
 export default defineConfig({
+  // BASE_PATH=/halfline/ para GitHub Pages (scripts/deploy_pages.sh); en local, la raíz.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,

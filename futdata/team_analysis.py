@@ -242,7 +242,8 @@ def _analysis(league: str, team: str, season: int):
         pos = start_pos.get(pid, [])
         avg_x = float(np.mean([q[0] for q in pos])) if pos else None
         avg_y = float(np.mean([q[1] for q in pos])) if pos else None
-        number = Counter(q[2] for q in pos if q[2]).most_common(1)[0][0] if pos else None
+        numbers = Counter(q[2] for q in pos if q[2]).most_common(1)
+        number = numbers[0][0] if numbers else None
         row = {k: v for k, v in p.items() if k not in ("rating_sum", "rating_min")}
         row["rating"] = p["rating_sum"] / p["rating_min"] if p["rating_min"] else None
         row["role"] = _role(avg_x) if avg_x is not None else ("POR" if p.get("saves") else None)

@@ -57,7 +57,7 @@ function AppLayout() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <MotionConfig reducedMotion="user">
         <LazyMotion features={loadMotion}>
           <Routes>
